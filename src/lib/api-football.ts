@@ -11,6 +11,7 @@ type AfTeam = { id: number; name: string };
 
 type AfFixture = {
   fixture: { id: number; timestamp: number; status: { short: string } };
+  league: { id: number };
   teams: { home: AfTeam; away: AfTeam };
   goals: { home: number | null; away: number | null };
   score: {
@@ -91,11 +92,6 @@ async function get<T>(path: string): Promise<T[] | null> {
   }
 }
 
-/** Mavsum boshlangan yil: avgust–dekabr — joriy yil, yanvar–iyul — o'tgan yil. */
-function seasonOf(date: Date) {
-  return date.getUTCMonth() >= 6 ? date.getUTCFullYear() : date.getUTCFullYear() - 1;
-}
-
 const STOP_WORDS = new Set(["fc", "cf", "ac", "afc", "as", "ssc", "sc", "sv", "vfb", "vfl", "tsg", "rc", "ogc", "us", "cd", "ud", "rcd", "de", "1"]);
 
 function nameTokens(name: string) {
@@ -120,10 +116,11 @@ function similarity(a: string, b: string) {
 async function findFixtureId(m: Match, names: { home: string; away: string }) {
   const known = cache.ids.get(m.id);
   if (known) return known;
-  const date = m.kickoff.toISOString().slice(0, 10);
-  const path = `/fixtures?league=${LEAGUE_IDS[m.league]}&season=${seasonOf(m.kickoff)}&date=${date}`;
-  // O'yin oldidan bir kunlik ro'yxat bir necha o'yin uchun qayta ishlatiladi (hisob kerak emas).
-  const listed = m.homeScore === null ? cache.lists.get(path) : undefined;
+  // Bepul tarif `league` + `season` so'rovini joriy mavsum uchun bermaydi ("Free plans do not
+  // have access to this season"), sana bo'yicha barcha o'yinlar ro'yxati esa ochiq. Ro'yxat
+  // bir kunning hamma o'yinlari uchun qayta ishlatiladi.
+  const path = `/fixtures?date=${m.kickoff.toISOString().slice(0, 10)}`;
+  const listed = cache.lists.get(path);
   let list: AfFixture[] | null = listed && Date.now() - listed.at < LIST_TTL_MS ? listed.list : null;
   if (!list) {
     list = await get<AfFixture>(path);
@@ -132,15 +129,17 @@ async function findFixtureId(m: Match, names: { home: string; away: string }) {
   if (!list) return null;
   const kickoff = m.kickoff.getTime() / 1000;
   const candidates = list.filter(
-    (f) =>
-      Math.abs(f.fixture.timestamp - kickoff) <= 20 * 60 &&
-      (m.homeScore === null || f.goals.home === m.homeScore) &&
-      (m.awayScore === null || f.goals.away === m.awayScore),
+    (f) => f.league.id === LEAGUE_IDS[m.league] && Math.abs(f.fixture.timestamp - kickoff) <= 20 * 60,
   );
+  // Ro'yxat keshdan bo'lsa hisob eskirgan bo'lishi mumkin: u faqat qo'shimcha belgi.
+  const sameScore = (f: AfFixture) =>
+    m.homeScore !== null && f.goals.home === m.homeScore && f.goals.away === m.awayScore ? 1 : 0;
   const scored = candidates
     .map((f) => ({
       id: f.fixture.id,
-      score: similarity(names.home, f.teams.home.name) + similarity(names.away, f.teams.away.name),
+      score:
+        2 * (similarity(names.home, f.teams.home.name) + similarity(names.away, f.teams.away.name)) +
+        sameScore(f),
     }))
     .sort((a, b) => b.score - a.score);
   const id = candidates.length === 1 || scored[0]?.score ? scored[0].id : null;
