@@ -1,0 +1,106 @@
+import { and, eq, gte, lte, or } from "drizzle-orm";
+import { appButton, sendNotification, type InlineKeyboard } from "./bot";
+import { db, ensureSchema, matches, users, type Match, type User } from "./db";
+import { isFinished, isLive, isUpcoming, OFF_STATUSES } from "./format";
+import { notificationText, type NotifyKind } from "./messages";
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+// API status kechiksa ham "boshlandi" xabari jadval bo'yicha shuncha vaqtdan keyin ketadi.
+const START_FALLBACK_MS = 3 * MINUTE;
+// Eskirgan xabarlar ketmasligi uchun (masalan server o'chiq bo'lgan bo'lsa).
+const START_LATE_MS = 45 * MINUTE;
+const END_LATE_MS = 3.5 * HOUR;
+
+const FLAG = { soon: matches.soonSent, start: matches.startSent, end: matches.endSent } as const;
+const FIELD = { soon: "soonSent", start: "startSent", end: "endSent" } as const;
+
+/** Bir vaqtda bir necha jarayon ishlasa ham har bir xabar bir marta ketishi uchun. */
+async function claim(m: Match, kind: NotifyKind) {
+  const [row] = await db
+    .update(matches)
+    .set({ [FIELD[kind]]: true })
+    .where(and(eq(matches.id, m.id), eq(FLAG[kind], false)))
+    .returning({ id: matches.id });
+  return !!row;
+}
+
+/** Shu o'yin uchun hozir qaysi xabar(lar) kerak; `send: false` — faqat belgilanadi. */
+function dueEvents(m: Match, now: number): { kind: NotifyKind; send: boolean }[] {
+  const kickoff = m.kickoff.getTime();
+  const events: { kind: NotifyKind; send: boolean }[] = [];
+  const off = OFF_STATUSES.includes(m.status);
+
+  if (!m.soonSent) {
+    if (isUpcoming(m.status) && kickoff - now <= HOUR) {
+      events.push({ kind: "soon", send: kickoff > now });
+    } else if (!isUpcoming(m.status)) {
+      events.push({ kind: "soon", send: false });
+    }
+  }
+  if (!m.startSent) {
+    const started = isLive(m.status) || (isUpcoming(m.status) && now >= kickoff + START_FALLBACK_MS);
+    if (started) events.push({ kind: "start", send: now < kickoff + START_LATE_MS });
+    else if (isFinished(m.status) || (off && now >= kickoff)) events.push({ kind: "start", send: false });
+  }
+  if (!m.endSent) {
+    if (isFinished(m.status)) events.push({ kind: "end", send: now < kickoff + END_LATE_MS });
+    else if (off && now >= kickoff) events.push({ kind: "end", send: false });
+  }
+  return events;
+}
+
+function wants(user: User, kind: NotifyKind, m: Match) {
+  const enabled = kind === "soon" ? user.notifySoon : kind === "start" ? user.notifyStart : user.notifyEnd;
+  if (!enabled || !user.leagues.includes(m.league)) return false;
+  if (!user.onlyFavorites) return true;
+  return [m.homeId, m.awayId].some((id) => id !== null && user.favorites.includes(id));
+}
+
+/** Rejalashtiruvchi har daqiqada chaqiradi. Yuborilgan xabarlar sonini qaytaradi. */
+export async function runNotifications(): Promise<number> {
+  await ensureSchema();
+  const now = Date.now();
+  const candidates = await db
+    .select()
+    .from(matches)
+    .where(
+      and(
+        gte(matches.kickoff, new Date(now - 6 * HOUR)),
+        lte(matches.kickoff, new Date(now + HOUR)),
+        or(eq(matches.soonSent, false), eq(matches.startSent, false), eq(matches.endSent, false)),
+      ),
+    );
+
+  const toSend: Record<NotifyKind, Match[]> = { soon: [], start: [], end: [] };
+  for (const m of candidates) {
+    for (const event of dueEvents(m, now)) {
+      if ((await claim(m, event.kind)) && event.send) toSend[event.kind].push(m);
+    }
+  }
+  if (!toSend.soon.length && !toSend.start.length && !toSend.end.length) return 0;
+
+  const app = appButton("📱 Barcha o'yinlar");
+  const keyboard: InlineKeyboard | undefined = app ? [[app]] : undefined;
+  const list = await db.select().from(users).where(eq(users.blocked, false));
+  let sent = 0;
+  for (const user of list) {
+    for (const kind of ["end", "start", "soon"] as const) {
+      const games = toSend[kind].filter((m) => wants(user, kind, m));
+      if (!games.length) continue;
+      const result = await sendNotification(
+        user.telegramId,
+        notificationText(kind, games, user),
+        keyboard,
+      );
+      if (result === "ok") sent++;
+      if (result === "blocked") {
+        await db.update(users).set({ blocked: true }).where(eq(users.id, user.id));
+        break;
+      }
+      // Telegram cheklovi: sekundiga ~30 xabar.
+      await new Promise((r) => setTimeout(r, 40));
+    }
+  }
+  return sent;
+}

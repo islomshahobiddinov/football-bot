@@ -1,0 +1,28 @@
+import { getUser, readJson, route, settingsOf } from "@/lib/server";
+import { isLeague, updateUser, type SettingsPatch } from "@/lib/users";
+import { LEAGUES } from "@/lib/db";
+
+export const GET = route(async (request) => {
+  const user = await getUser(request);
+  return Response.json({
+    user: { fullName: user.fullName, username: user.username },
+    botReady: !!process.env.BOT_TOKEN,
+    dataReady: !!process.env.FOOTBALL_DATA_TOKEN,
+    settings: settingsOf(user),
+  });
+});
+
+// Chempionatlar va xabar sozlamalari.
+export const PATCH = route(async (request) => {
+  const user = await getUser(request);
+  const body = await readJson(request);
+  const patch: SettingsPatch = {};
+  if (Array.isArray(body.leagues)) {
+    patch.leagues = LEAGUES.filter((l) => (body.leagues as unknown[]).some((v) => isLeague(v) && v === l));
+  }
+  for (const key of ["notifySoon", "notifyStart", "notifyEnd", "onlyFavorites"] as const) {
+    if (typeof body[key] === "boolean") patch[key] = body[key];
+  }
+  const updated = Object.keys(patch).length ? await updateUser(user, patch) : user;
+  return Response.json({ settings: settingsOf(updated) });
+});

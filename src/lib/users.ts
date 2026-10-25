@@ -1,0 +1,57 @@
+import { eq } from "drizzle-orm";
+import { db, ensureSchema, LEAGUES, users, type League, type User } from "./db";
+
+export type TelegramProfile = {
+  id: number;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+};
+
+/** Foydalanuvchini topadi yoki yaratadi (bot hamma uchun ochiq). */
+export async function upsertUser(profile: TelegramProfile): Promise<User> {
+  await ensureSchema();
+  const telegramId = String(profile.id);
+  const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || null;
+  const username = profile.username ?? null;
+
+  const existing = await db.query.users.findFirst({ where: eq(users.telegramId, telegramId) });
+  if (existing) {
+    if (existing.fullName !== fullName || existing.username !== username) {
+      await db.update(users).set({ fullName, username }).where(eq(users.id, existing.id));
+    }
+    return { ...existing, fullName, username };
+  }
+
+  const [created] = await db
+    .insert(users)
+    .values({ telegramId, fullName, username })
+    .onConflictDoNothing()
+    .returning();
+  return created ?? (await db.query.users.findFirst({ where: eq(users.telegramId, telegramId) }))!;
+}
+
+export type SettingsPatch = Partial<
+  Pick<User, "leagues" | "favorites" | "notifySoon" | "notifyStart" | "notifyEnd" | "onlyFavorites" | "blocked">
+>;
+
+export async function updateUser(user: User, patch: SettingsPatch): Promise<User> {
+  const [updated] = await db.update(users).set(patch).where(eq(users.id, user.id)).returning();
+  return updated;
+}
+
+/** Ligalarni standart tartibda saqlaydi. */
+export function toggleLeague(list: readonly League[], league: League): League[] {
+  const set = new Set(list);
+  if (set.has(league)) set.delete(league);
+  else set.add(league);
+  return LEAGUES.filter((l) => set.has(l));
+}
+
+export function toggleFavorite(list: readonly number[], teamId: number): number[] {
+  return list.includes(teamId) ? list.filter((id) => id !== teamId) : [...list, teamId];
+}
+
+export function isLeague(value: unknown): value is League {
+  return (LEAGUES as readonly unknown[]).includes(value);
+}

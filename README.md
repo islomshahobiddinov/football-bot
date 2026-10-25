@@ -1,0 +1,69 @@
+# Football bot — top-5 chempionat va Chempionlar ligasi
+
+Telegram bot + Mini App: Angliya, Ispaniya, Italiya, Germaniya va Fransiya chempionatlari hamda UEFA Chempionlar ligasi o'yinlari, natijalari va turnir jadvallari. Bot har bir o'yin haqida xabar yuboradi:
+
+- ⏰ **boshlanishidan 1 soat oldin**
+- 🟢 **o'yin boshlanganda**
+- 🏁 **o'yin tugaganda** — yakuniy hisob bilan
+
+Bir vaqtda boshlanadigan o'yinlar bitta xabarga jamlanadi (masalan, Bundesliganing 15:30 dagi 5 ta o'yini).
+
+## Imkoniyatlar
+
+- **Buyruqlar** — `/today`, `/tomorrow` (◀️ ▶️ tugmalari bilan boshqa kunlar), `/live` (jonli o'yinlar), `/results` (so'nggi 48 soat natijalari), `/table` (turnir jadvali), `/leagues`, `/teams`, `/settings`.
+- **Sozlamalar** — qaysi chempionatlarni kuzatish, qaysi xabarlar kelishi (1 soat oldin / boshlanganda / tugaganda), xabarlar faqat sevimli jamoalar uchun.
+- **Sevimli jamoalar** — ro'yxatlarda ⭐ bilan ajratiladi; botda `/teams`, ilovada jadvaldagi ⭐ orqali qo'shiladi.
+- **Mini App** — kunlar bo'yicha o'yinlar (jonli hisob har daqiqada yangilanadi), liga filtri, gerbli turnir jadvali, sozlamalar.
+- Bot hamma uchun ochiq: har bir foydalanuvchi o'z sozlamalariga ega. Botni bloklaganlarga xabar yuborish to'xtatiladi.
+
+## Ma'lumot manbai
+
+[football-data.org](https://www.football-data.org) — bepul tarif top-5 chempionat va Chempionlar ligasini qamraydi (daqiqasiga 10 ta so'rov). Yevropa ligasi faqat pullik tarifda. [Ro'yxatdan o'ting](https://www.football-data.org/client/register), kalit emailga keladi → `FOOTBALL_DATA_TOKEN`.
+
+Server so'rovlarni tejaydi:
+- har 30 daqiqada — 10 kunlik (2 kun oldin … 7 kun keyin) o'yinlar ro'yxati;
+- o'yin ketayotganda yoki boshlanish arafasida — har daqiqada (natija va status uchun);
+- turnir jadvallari 30 daqiqa keshlanadi.
+
+"1 soat oldin" xabari bazadagi jadval bo'yicha ketadi, "boshlandi" va "tugadi" — API statusi o'zgarganda (status kechiksa, "boshlandi" jadval bo'yicha 3 daqiqadan keyin baribir yuboriladi).
+
+## Lokal ishga tushirish
+
+```bash
+npm install
+cp .env.example .env   # BOT_TOKEN va FOOTBALL_DATA_TOKEN'ni kiriting
+npm run dev
+```
+
+`BOT_MODE=polling` bo'lgani uchun bot lokalda ham ishlaydi: Telegram'da botga `/start` yozing. Rejalashtiruvchi har daqiqada o'yinlarni yangilaydi va xabarlarni yuboradi.
+
+Mini App'ni brauzerda http://localhost:3000 orqali ochish mumkin (Telegram'siz, `DEV_TELEGRAM_ID` nomidan). Telegram ichida ochish uchun HTTPS manzil kerak: deploy qiling yoki `ngrok http 3000` / `cloudflared tunnel` ishlating va manzilni `APP_URL`'ga yozing.
+
+## Serverga chiqarish
+
+### VPS (tavsiya etiladi)
+
+`npm run build && npm start` — bot polling'da ishlaydi, xabarlar server ichida yuboriladi. `.env`:
+
+```
+BOT_TOKEN=...
+FOOTBALL_DATA_TOKEN=...
+APP_URL=https://sizning-domen.uz
+BOT_SECRET=<tasodifiy-so'z>
+BOT_MODE=polling
+RUN_SCHEDULER=true
+DATABASE_URL=file:local.db
+```
+
+So'ng brauzerda bir marta `https://sizning-domen.uz/api/bot/setup?secret=BOT_SECRET` ni oching — bot menyusiga "O'yinlar" tugmasi qo'yiladi.
+
+### Vercel (serverless)
+
+1. [Turso](https://turso.tech)'da baza yarating: `DATABASE_URL=libsql://...`, `DATABASE_AUTH_TOKEN=...`.
+2. Muhit o'zgaruvchilari: yuqoridagilar + `BOT_MODE=webhook`, `RUN_SCHEDULER=false`.
+3. Deploydan keyin `https://.../api/bot/setup?secret=BOT_SECRET` ni oching — webhook o'rnatiladi.
+4. Xabarlar uchun [cron-job.org](https://cron-job.org)'da **har daqiqalik** vazifa qo'shing: `https://.../api/cron?secret=BOT_SECRET`.
+
+## Texnologiyalar
+
+Next.js 16 (App Router), Tailwind CSS 4, Drizzle ORM + libSQL (SQLite / Turso). Vaqt O'zbekiston bo'yicha (UTC+5).
