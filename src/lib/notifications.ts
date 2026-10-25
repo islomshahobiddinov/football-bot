@@ -3,6 +3,7 @@ import { appButton, sendNotification, type InlineKeyboard } from "./bot";
 import { db, ensureSchema, matches, users, type Match, type User } from "./db";
 import { isFinished, isLive, isUpcoming, OFF_STATUSES } from "./format";
 import { notificationText, type NotifyKind } from "./messages";
+import { ownerTelegramId } from "./users";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -82,7 +83,12 @@ export async function runNotifications(): Promise<number> {
 
   const app = appButton("📱 Barcha o'yinlar");
   const keyboard: InlineKeyboard | undefined = app ? [[app]] : undefined;
-  const list = await db.select().from(users).where(eq(users.blocked, false));
+  // Xabarlar faqat bot egasiga (OWNER_TELEGRAM_ID) ketadi.
+  const owner = ownerTelegramId();
+  const list = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.blocked, false), owner ? eq(users.telegramId, owner) : undefined));
   let sent = 0;
   for (const user of list) {
     for (const kind of ["end", "start", "soon"] as const) {

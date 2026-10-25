@@ -17,7 +17,7 @@ import {
   recentResults,
 } from "./matches";
 import { groupedLines, standingsText } from "./messages";
-import { isLeague, toggleFavorite, toggleLeague, updateUser, upsertUser, type TelegramProfile } from "./users";
+import { isLeague, toggleFavorite, toggleLeague, resolveOwner, updateUser, type TelegramProfile } from "./users";
 
 // https://core.telegram.org/bots/api#update — faqat kerakli maydonlar.
 type Message = {
@@ -216,7 +216,12 @@ async function send(user: User, view: View | Promise<View>) {
 
 async function onMessage(message: Message) {
   if (message.chat.type !== "private" || !message.from) return;
-  let user = await upsertUser(message.from);
+  const owner = await resolveOwner(message.from);
+  if (!owner) {
+    await sendMessage(message.chat.id, "🔒 Bu shaxsiy bot.");
+    return;
+  }
+  let user = owner;
   const text = (message.text ?? "").trim();
   const command = text.startsWith("/") ? text.split(/[\s@]/)[0].toLowerCase() : null;
 
@@ -287,7 +292,12 @@ async function onCallback(query: NonNullable<Update["callback_query"]>) {
     await answerCallback(query.id);
     return;
   }
-  let user = await upsertUser(query.from);
+  const owner = await resolveOwner(query.from);
+  if (!owner) {
+    await answerCallback(query.id, "🔒 Bu shaxsiy bot.");
+    return;
+  }
+  let user = owner;
   const [action, arg, extra] = (query.data ?? "").split(":");
   const edit = async (view: View | Promise<View>, toast?: string) => {
     const { text, keyboard } = await view;

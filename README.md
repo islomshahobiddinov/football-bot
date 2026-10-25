@@ -14,7 +14,7 @@ Bir vaqtda boshlanadigan o'yinlar bitta xabarga jamlanadi (masalan, Bundesligani
 - **Sozlamalar** — qaysi chempionatlarni kuzatish, qaysi xabarlar kelishi (1 soat oldin / boshlanganda / tugaganda), xabarlar faqat sevimli jamoalar uchun.
 - **Sevimli jamoalar** — ro'yxatlarda ⭐ bilan ajratiladi; botda `/teams`, ilovada jadvaldagi ⭐ orqali qo'shiladi.
 - **Mini App** — kunlar bo'yicha o'yinlar (jonli hisob har daqiqada yangilanadi), liga filtri, gerbli turnir jadvali, sozlamalar.
-- Bot hamma uchun ochiq: har bir foydalanuvchi o'z sozlamalariga ega. Botni bloklaganlarga xabar yuborish to'xtatiladi.
+- **Faqat siz uchun** — bot bitta egaga bog'langan (`OWNER_TELEGRAM_ID`). Boshqalarga bot "🔒 Bu shaxsiy bot" deb javob beradi, Mini App esa 403 qaytaradi. Bo'sh qoldirilsa, botga birinchi `/start` bosgan odam egasi bo'ladi.
 
 ## Ma'lumot manbai
 
@@ -37,7 +37,7 @@ npm run dev
 
 `BOT_MODE=polling` bo'lgani uchun bot lokalda ham ishlaydi: Telegram'da botga `/start` yozing. Rejalashtiruvchi har daqiqada o'yinlarni yangilaydi va xabarlarni yuboradi.
 
-Mini App'ni brauzerda http://localhost:3000 orqali ochish mumkin (Telegram'siz, `DEV_TELEGRAM_ID` nomidan). Telegram ichida ochish uchun HTTPS manzil kerak: deploy qiling yoki `ngrok http 3000` / `cloudflared tunnel` ishlating va manzilni `APP_URL`'ga yozing.
+Mini App faqat Telegram ichida ishlaydi (oddiy brauzerda "Faqat Telegram orqali" sahifasi chiqadi). Buning uchun HTTPS manzil kerak: deploy qiling yoki `ngrok http 3000` / `cloudflared tunnel` ishlating va manzilni `APP_URL`'ga yozing.
 
 ## Serverga chiqarish
 
@@ -50,6 +50,7 @@ BOT_TOKEN=...
 FOOTBALL_DATA_TOKEN=...
 APP_URL=https://sizning-domen.uz
 BOT_SECRET=<tasodifiy-so'z>
+OWNER_TELEGRAM_ID=<sizning-telegram-id>
 BOT_MODE=polling
 RUN_SCHEDULER=true
 DATABASE_URL=file:local.db

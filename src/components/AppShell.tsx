@@ -36,13 +36,13 @@ export function useMe() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  // null — hali aniqlanmagan. Lokal ishlab chiqishda brauzerdan ham ochiladi.
+  // null — hali aniqlanmagan. Ilova faqat Telegram ichida ishlaydi.
   const [inTelegram, setInTelegram] = useState<boolean | null>(null);
   const { data: me, setData, error, reload } = useApi<Me>(inTelegram ? "/api/me" : null);
 
   useEffect(() => {
     waitForWebApp().then((app) => {
-      setInTelegram(!!app || process.env.NODE_ENV !== "production");
+      setInTelegram(!!app);
       app?.ready();
       app?.expand();
       // Ilova faqat yorug' mavzuda: Telegram sarlavhasi va foni ham shunga moslanadi.

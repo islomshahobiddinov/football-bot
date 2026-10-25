@@ -1,7 +1,7 @@
 import "server-only";
 import type { User } from "./db";
 import { validateInitData, type TelegramUser } from "./telegram-auth";
-import { upsertUser } from "./users";
+import { resolveOwner } from "./users";
 
 export class HttpError extends Error {
   constructor(
@@ -23,20 +23,18 @@ function authenticate(request: Request): TelegramUser {
     return user;
   }
 
-  // Lokal ishlab chiqishda brauzerdan Telegram'siz ochish uchun.
-  if (process.env.NODE_ENV !== "production") {
-    return { id: Number(process.env.DEV_TELEGRAM_ID ?? 1), first_name: "Dev" };
-  }
-
+  // Ilova faqat Telegram ichida ishlaydi (lokal ishlab chiqishda ham).
   throw new HttpError(
     401,
     botToken ? "Ilovani Telegram bot orqali oching" : "Serverda BOT_TOKEN sozlanmagan",
   );
 }
 
-/** So'rov egasini qaytaradi (birinchi marta bo'lsa — yaratadi). */
-export function getUser(request: Request): Promise<User> {
-  return upsertUser(authenticate(request));
+/** So'rov egasini qaytaradi; bot egasi bo'lmasa — 403. */
+export async function getUser(request: Request): Promise<User> {
+  const user = await resolveOwner(authenticate(request));
+  if (!user) throw new HttpError(403, "🔒 Bu shaxsiy bot");
+  return user;
 }
 
 type Handler<C> = (request: Request, ctx: C) => Promise<Response>;

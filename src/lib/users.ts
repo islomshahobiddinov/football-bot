@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { db, ensureSchema, LEAGUES, users, type League, type User } from "./db";
 
 export type TelegramProfile = {
@@ -8,14 +8,28 @@ export type TelegramProfile = {
   username?: string;
 };
 
-/** Foydalanuvchini topadi yoki yaratadi (bot hamma uchun ochiq). */
-export async function upsertUser(profile: TelegramProfile): Promise<User> {
+/** OWNER_TELEGRAM_ID — botning yagona egasi (bo'sh bo'lsa — birinchi /start bosgan odam). */
+export function ownerTelegramId(): string | null {
+  return process.env.OWNER_TELEGRAM_ID?.trim() || null;
+}
+
+/**
+ * Bot faqat egasi uchun ishlaydi: OWNER_TELEGRAM_ID, u bo'sh bo'lsa — botni birinchi ochgan
+ * foydalanuvchi. Boshqalar uchun null qaytaradi.
+ */
+export async function resolveOwner(profile: TelegramProfile): Promise<User | null> {
   await ensureSchema();
   const telegramId = String(profile.id);
   const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || null;
   const username = profile.username ?? null;
 
   const existing = await db.query.users.findFirst({ where: eq(users.telegramId, telegramId) });
+  const owner = ownerTelegramId();
+  const allowed = owner
+    ? telegramId === owner
+    : !!existing || (await db.select({ n: count() }).from(users))[0].n === 0;
+  if (!allowed) return null;
+
   if (existing) {
     if (existing.fullName !== fullName || existing.username !== username) {
       await db.update(users).set({ fullName, username }).where(eq(users.id, existing.id));
