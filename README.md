@@ -4,7 +4,7 @@ Telegram bot + Mini App: Angliya, Ispaniya, Italiya, Germaniya va Fransiya chemp
 
 - ⏰ **boshlanishidan 1 soat oldin**
 - 🟢 **o'yin boshlanganda**
-- 🏁 **o'yin tugaganda** — yakuniy hisob bilan
+- 🏁 **o'yin tugaganda** — yakuniy hisob bilan; `API_FOOTBALL_KEY` bo'lsa, har bir o'yin alohida xabarda: 1-taym hisobi, gollar (daqiqa, muallif, assistent), qizil kartochkalar, statistika (egalik, xG, zarbalar, burchaklar va h.k.) va eng yaxshi o'yinchi
 
 Bir vaqtda boshlanadigan o'yinlar bitta xabarga jamlanadi (masalan, Bundesliganing 15:30 dagi 5 ta o'yini).
 
@@ -19,6 +19,8 @@ Bir vaqtda boshlanadigan o'yinlar bitta xabarga jamlanadi (masalan, Bundesligani
 ## Ma'lumot manbai
 
 [football-data.org](https://www.football-data.org) — bepul tarif top-5 chempionat va Chempionlar ligasini qamraydi (daqiqasiga 10 ta so'rov). Yevropa ligasi faqat pullik tarifda. [Ro'yxatdan o'ting](https://www.football-data.org/client/register), kalit emailga keladi → `FOOTBALL_DATA_TOKEN`.
+
+Tugagan o'yin tafsilotlari uchun — [API-Football](https://www.api-football.com) (ixtiyoriy, bepul tarif kuniga 100 ta so'rov) → `API_FOOTBALL_KEY`. O'yin u yerda boshlanish vaqti, hisob va jamoa nomlari bo'yicha topiladi (har tugagan o'yinga ~2 ta so'rov, faqat sizga xabar ketadigan o'yinlar uchun). Topilmasa yoki limit tugasa, xabar oddiy hisob bilan ketadi.
 
 Server so'rovlarni tejaydi:
 - har 30 daqiqada — 10 kunlik (2 kun oldin … 7 kun keyin) o'yinlar ro'yxati;

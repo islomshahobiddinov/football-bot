@@ -1,8 +1,9 @@
-import { and, eq, gte, lte, or } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { apiFootballEnabled, fetchMatchDetails, type MatchDetails } from "./api-football";
 import { appButton, sendNotification, type InlineKeyboard } from "./bot";
-import { db, ensureSchema, matches, users, type Match, type User } from "./db";
+import { db, ensureSchema, matches, teams, users, type Match, type User } from "./db";
 import { isFinished, isLive, isUpcoming, OFF_STATUSES } from "./format";
-import { notificationText, type NotifyKind } from "./messages";
+import { matchEndText, notificationText, type NotifyKind, type TeamLabels } from "./messages";
 import { ownerTelegramId } from "./users";
 
 const MINUTE = 60_000;
@@ -89,24 +90,59 @@ export async function runNotifications(): Promise<number> {
     .select()
     .from(users)
     .where(and(eq(users.blocked, false), owner ? eq(users.telegramId, owner) : undefined));
+  const details = endDetails();
   let sent = 0;
   for (const user of list) {
     for (const kind of ["end", "start", "soon"] as const) {
       const games = toSend[kind].filter((m) => wants(user, kind, m));
       if (!games.length) continue;
-      const result = await sendNotification(
-        user.telegramId,
-        notificationText(kind, games, user),
-        keyboard,
-      );
-      if (result === "ok") sent++;
-      if (result === "blocked") {
-        await db.update(users).set({ blocked: true }).where(eq(users.id, user.id));
-        break;
+      // API-Football ulangan bo'lsa, har bir tugagan o'yin statistikasi bilan alohida xabarda.
+      const texts = kind === "end" && apiFootballEnabled()
+        ? await Promise.all(games.map(async (m) => {
+            const { data, labels } = await details(m);
+            return matchEndText(m, data, user, labels);
+          }))
+        : [notificationText(kind, games, user)];
+      let blocked = false;
+      for (const text of texts) {
+        const result = await sendNotification(user.telegramId, text, keyboard);
+        if (result === "ok") sent++;
+        if (result === "blocked") {
+          await db.update(users).set({ blocked: true }).where(eq(users.id, user.id));
+          blocked = true;
+          break;
+        }
+        // Telegram cheklovi: sekundiga ~30 xabar.
+        await new Promise((r) => setTimeout(r, 40));
       }
-      // Telegram cheklovi: sekundiga ~30 xabar.
-      await new Promise((r) => setTimeout(r, 40));
+      if (blocked) break;
     }
   }
   return sent;
+}
+
+/** Tugagan o'yinlar tafsilotlari: har bir o'yin uchun API'ga bir marta murojaat qilinadi. */
+function endDetails() {
+  const cache = new Map<number, Promise<{ data: MatchDetails | null; labels: TeamLabels }>>();
+  return (m: Match) => {
+    let entry = cache.get(m.id);
+    if (!entry) {
+      entry = (async () => {
+        const ids = [m.homeId, m.awayId].filter((id) => id !== null);
+        const rows = ids.length ? await db.select().from(teams).where(inArray(teams.id, ids)) : [];
+        const team = (id: number | null) => rows.find((t) => t.id === id);
+        const names = {
+          home: team(m.homeId)?.name ?? m.homeName,
+          away: team(m.awayId)?.name ?? m.awayName,
+        };
+        const labels = {
+          home: team(m.homeId)?.tla ?? m.homeName.slice(0, 3).toUpperCase(),
+          away: team(m.awayId)?.tla ?? m.awayName.slice(0, 3).toUpperCase(),
+        };
+        return { data: await fetchMatchDetails(m, names), labels };
+      })();
+      cache.set(m.id, entry);
+    }
+    return entry;
+  };
 }

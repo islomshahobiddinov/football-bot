@@ -1,0 +1,168 @@
+import type { League, Match } from "./db";
+
+// API-Football v3 (api-sports.io): https://www.api-football.com/documentation-v3
+// Tugagan o'yin tafsilotlari (gollar, kartochkalar, statistika) shu yerdan olinadi —
+// football-data.org bepul tarifida ular yo'q. Bepul tarif: kuniga 100 ta so'rov.
+const BASE = "https://v3.football.api-sports.io";
+
+const LEAGUE_IDS: Record<League, number> = { PL: 39, PD: 140, SA: 135, BL1: 78, FL1: 61, CL: 2 };
+
+type AfTeam = { id: number; name: string };
+
+type AfFixture = {
+  fixture: { id: number; timestamp: number; status: { short: string } };
+  teams: { home: AfTeam; away: AfTeam };
+  goals: { home: number | null; away: number | null };
+  score: {
+    halftime: { home: number | null; away: number | null };
+    extratime: { home: number | null; away: number | null };
+    penalty: { home: number | null; away: number | null };
+  };
+};
+
+export type AfEvent = {
+  time: { elapsed: number; extra: number | null };
+  team: AfTeam;
+  player: { name: string | null };
+  assist: { name: string | null };
+  type: string;
+  detail: string;
+  comments: string | null;
+};
+
+type AfStat = { type: string; value: number | string | null };
+
+type AfFixtureDetails = AfFixture & {
+  events?: AfEvent[];
+  statistics?: { team: AfTeam; statistics: AfStat[] }[];
+  players?: {
+    team: AfTeam;
+    players: { player: { name: string }; statistics: { games: { rating: string | null } }[] }[];
+  }[];
+};
+
+export type MatchDetails = {
+  homeId: number;
+  /** Asosiy va qo'shimcha vaqt hisobi (penaltilarsiz). */
+  goals: { home: number | null; away: number | null };
+  halfTime: { home: number | null; away: number | null };
+  penalties: { home: number | null; away: number | null } | null;
+  events: AfEvent[];
+  /** Statistika turi ("Ball Possession", "Total Shots", ...) → [uy, mehmon]. */
+  stats: Map<string, [AfStat["value"], AfStat["value"]]>;
+  best: { name: string; team: string; rating: number } | null;
+};
+
+export function apiFootballEnabled() {
+  return !!process.env.API_FOOTBALL_KEY;
+}
+
+async function get<T>(path: string): Promise<T[] | null> {
+  const key = process.env.API_FOOTBALL_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch(`${BASE}${path}`, {
+      headers: { "x-apisports-key": key },
+      signal: AbortSignal.timeout(15_000),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as { errors: unknown; response: T[] };
+    // Xatolar (limit, tarif cheklovi) 200 javob ichida keladi.
+    const errors = data.errors && Object.keys(data.errors).length ? data.errors : null;
+    if (errors) throw new Error(JSON.stringify(errors));
+    return data.response;
+  } catch (err) {
+    console.warn(`API-Football ${path}:`, err);
+    return null;
+  }
+}
+
+/** Mavsum boshlangan yil: avgust–dekabr — joriy yil, yanvar–iyul — o'tgan yil. */
+function seasonOf(date: Date) {
+  return date.getUTCMonth() >= 6 ? date.getUTCFullYear() : date.getUTCFullYear() - 1;
+}
+
+const STOP_WORDS = new Set(["fc", "cf", "ac", "afc", "as", "ssc", "sc", "sv", "vfb", "vfl", "tsg", "rc", "ogc", "us", "cd", "ud", "rcd", "de", "1"]);
+
+function nameTokens(name: string) {
+  return name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 1 && !STOP_WORDS.has(t));
+}
+
+/** Ikki nom qanchalik o'xshash: umumiy (yoki bir xil boshlanadigan) so'zlar soni. */
+function similarity(a: string, b: string) {
+  const tb = nameTokens(b);
+  return nameTokens(a).filter((x) => tb.some((y) => x.startsWith(y.slice(0, 4)) || y.startsWith(x.slice(0, 4)))).length;
+}
+
+/**
+ * football-data.org o'yinini API-Football'dagi o'yinga moslaydi: boshlanish vaqti,
+ * yakuniy hisob va jamoa nomlari bo'yicha. `names` — jamoalarning to'liq nomlari (bo'lsa).
+ */
+async function findFixtureId(m: Match, names: { home: string; away: string }) {
+  const date = m.kickoff.toISOString().slice(0, 10);
+  const list = await get<AfFixture>(
+    `/fixtures?league=${LEAGUE_IDS[m.league]}&season=${seasonOf(m.kickoff)}&date=${date}`,
+  );
+  if (!list) return null;
+  const kickoff = m.kickoff.getTime() / 1000;
+  const candidates = list.filter(
+    (f) =>
+      Math.abs(f.fixture.timestamp - kickoff) <= 20 * 60 &&
+      (m.homeScore === null || f.goals.home === m.homeScore) &&
+      (m.awayScore === null || f.goals.away === m.awayScore),
+  );
+  const scored = candidates
+    .map((f) => ({
+      id: f.fixture.id,
+      score: similarity(names.home, f.teams.home.name) + similarity(names.away, f.teams.away.name),
+    }))
+    .sort((a, b) => b.score - a.score);
+  if (candidates.length === 1) return scored[0].id;
+  return scored[0]?.score ? scored[0].id : null;
+}
+
+/** Tugagan o'yin tafsilotlari; topilmasa yoki API ishlamasa — null (xabar oddiy ko'rinishda ketadi). */
+export async function fetchMatchDetails(
+  m: Match,
+  names: { home: string; away: string },
+): Promise<MatchDetails | null> {
+  if (!apiFootballEnabled()) return null;
+  const id = await findFixtureId(m, names);
+  if (!id) {
+    console.warn(`API-Football: o'yin topilmadi (${m.homeName} – ${m.awayName})`);
+    return null;
+  }
+  const [f] = (await get<AfFixtureDetails>(`/fixtures?id=${id}`)) ?? [];
+  if (!f) return null;
+
+  const homeId = f.teams.home.id;
+  const stats = new Map<string, [AfStat["value"], AfStat["value"]]>();
+  const home = f.statistics?.find((s) => s.team.id === homeId)?.statistics ?? [];
+  const away = f.statistics?.find((s) => s.team.id !== homeId)?.statistics ?? [];
+  for (const s of home) stats.set(s.type, [s.value, away.find((a) => a.type === s.type)?.value ?? null]);
+
+  let best: MatchDetails["best"] = null;
+  for (const side of f.players ?? []) {
+    for (const p of side.players) {
+      const rating = Number(p.statistics[0]?.games.rating);
+      if (rating && (!best || rating > best.rating)) best = { name: p.player.name, team: side.team.name, rating };
+    }
+  }
+
+  const pen = f.score.penalty;
+  return {
+    homeId,
+    goals: f.goals,
+    halfTime: f.score.halftime,
+    penalties: pen.home !== null && pen.away !== null ? pen : null,
+    events: f.events ?? [],
+    stats,
+    best,
+  };
+}

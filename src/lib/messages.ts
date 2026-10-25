@@ -1,3 +1,4 @@
+import type { AfEvent, MatchDetails } from "./api-football";
 import { escapeHtml } from "./bot";
 import { LEAGUES, type League, type Match, type StandingRow, type User } from "./db";
 import {
@@ -73,6 +74,96 @@ export function notificationText(kind: NotifyKind, list: Match[], user: User): s
       else if (kind === "start") lines.push(`⚽️ ${home} – ${away}`);
       else lines.push(`🕒 ${formatTime(m.kickoff)}  ${home} – ${away}`);
     }
+  }
+  return lines.join("\n");
+}
+
+export type TeamLabels = { home: string; away: string };
+
+const STAT_ROWS: [type: string, label: string][] = [
+  ["Ball Possession", "Egalik"],
+  ["expected_goals", "xG"],
+  ["Total Shots", "Zarbalar"],
+  ["Shots on Goal", "Darvozaga"],
+  ["Corner Kicks", "Burchak"],
+  ["Fouls", "Qoidabuzarlik"],
+  ["Offsides", "Ofsayd"],
+  ["Yellow Cards", "Sariq"],
+  ["Red Cards", "Qizil"],
+  ["Goalkeeper Saves", "Seyvlar"],
+  ["Passes %", "Pas aniqligi"],
+];
+
+const minute = (e: AfEvent) => `${e.time.elapsed}${e.time.extra ? `+${e.time.extra}` : ""}'`;
+
+/**
+ * Gollar hisob o'zgarishi bilan. API avtogolni qaysi jamoaga yozishi aniq emas, shuning uchun
+ * ikkala talqin yakuniy hisob bilan tekshiriladi; hech biri mos kelmasa hisob ko'rsatilmaydi.
+ */
+function goalLines(d: MatchDetails): [AfEvent, string][] {
+  const goals = d.events.filter(
+    (e) => e.type === "Goal" && e.detail !== "Missed Penalty" && e.comments !== "Penalty Shootout",
+  );
+  const run = (flipOwn: boolean) => {
+    let home = 0;
+    let away = 0;
+    const scores = goals.map((e) => {
+      const forHome = (e.team.id === d.homeId) !== (flipOwn && e.detail === "Own Goal");
+      if (forHome) home++;
+      else away++;
+      return `${home}:${away}`;
+    });
+    return home === d.goals.home && away === d.goals.away ? scores : null;
+  };
+  const scores = run(false) ?? run(true);
+  return goals.map((e, i) => {
+    const note = e.detail === "Own Goal" ? " (avtogol)" : e.detail === "Penalty" ? " (pen.)" : "";
+    const assist = e.assist.name && !note ? ` · ${escapeHtml(e.assist.name)}` : "";
+    const score = scores ? ` <b>${scores[i]}</b>` : "";
+    return [e, `⚽️ ${minute(e)}${score} ${escapeHtml(e.player.name ?? "?")}${note}${assist}`];
+  });
+}
+
+function statsBlock(d: MatchDetails, teams: TeamLabels): string | null {
+  const rows: string[] = [];
+  for (const [type, label] of STAT_ROWS) {
+    const values = d.stats.get(type);
+    if (!values || values.every((v) => v === null)) continue;
+    const [home, away] = values.map((v) => String(v ?? 0));
+    rows.push(`${home.padStart(5)}  ${label.padEnd(13)}${away.padStart(5)}`);
+  }
+  if (!rows.length) return null;
+  const head = `${teams.home.slice(0, 5).padStart(5)}  ${"".padEnd(13)}${teams.away.slice(0, 5).padStart(5)}`;
+  return `<pre>${escapeHtml([head, ...rows].join("\n"))}</pre>`;
+}
+
+/** "O'yin tugadi" xabari bitta o'yin uchun: hisob, gollar, qizil kartochkalar, statistika. */
+export function matchEndText(m: Match, d: MatchDetails | null, user: User, teams: TeamLabels): string {
+  const home = teamName(m.homeName, m.homeId, user.favorites);
+  const away = teamName(m.awayName, m.awayId, user.favorites);
+  const round = m.matchday ? `, ${m.matchday}-tur` : "";
+  const lines = [`🏁 <b>O'yin tugadi</b> · ${leagueLabel(m.league)}${round}`, "", `${home} ${score(m)} ${away}`];
+  if (!d) return lines.join("\n");
+
+  const extra = [
+    d.halfTime.home !== null ? `1-taym: ${d.halfTime.home}:${d.halfTime.away}` : "",
+    d.penalties ? `Penaltilar: ${d.penalties.home}:${d.penalties.away}` : "",
+  ].filter(Boolean);
+  if (extra.length) lines.push(extra.join(" · "));
+
+  const reds = d.events
+    .filter((e) => e.type === "Card" && e.detail !== "Yellow Card")
+    .map((e): [AfEvent, string] => [e, `🟥 ${minute(e)} ${escapeHtml(e.player.name ?? "?")} · ${escapeHtml(e.team.name)}`]);
+  // Gollar va qizil kartochkalar vaqt tartibida.
+  const at = (e: AfEvent) => e.time.elapsed * 100 + (e.time.extra ?? 0);
+  const events = [...goalLines(d), ...reds].sort((a, b) => at(a[0]) - at(b[0])).map(([, line]) => line);
+  if (events.length) lines.push("", ...events);
+
+  const stats = statsBlock(d, teams);
+  if (stats) lines.push("", stats);
+  if (d.best) {
+    const rating = d.best.rating.toFixed(1);
+    lines.push(`⭐️ Eng yaxshi o'yinchi: <b>${escapeHtml(d.best.name)}</b> (${escapeHtml(d.best.team)}) — ${rating}`);
   }
   return lines.join("\n");
 }
