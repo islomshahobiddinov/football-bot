@@ -64,6 +64,8 @@ export const matches = sqliteTable(
     soonSent: integer("soon_sent", { mode: "boolean" }).notNull().default(false),
     startSent: integer("start_sent", { mode: "boolean" }).notNull().default(false),
     endSent: integer("end_sent", { mode: "boolean" }).notNull().default(false),
+    // Tarkiblar xabari (API-Football ulangan bo'lsa).
+    lineupSent: integer("lineup_sent", { mode: "boolean" }).notNull().default(false),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),

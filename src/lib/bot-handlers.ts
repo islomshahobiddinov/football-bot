@@ -237,7 +237,7 @@ async function onMessage(message: Message) {
           "Men top-5 chempionat — 🏴󠁧󠁢󠁥󠁮󠁧󠁿 Angliya, 🇪🇸 Ispaniya, 🇮🇹 Italiya, 🇩🇪 Germaniya, 🇫🇷 Fransiya — va 🏆 Chempionlar ligasi o'yinlari va natijalarini kuzatib boraman.",
           "",
           "🔔 Har bir o'yin haqida xabar yuboraman:",
-          "• boshlanishidan 1 soat oldin",
+          "• boshlanishidan 1 soat oldin (keyin — tarkiblar)",
           "• o'yin boshlanganda",
           "• o'yin tugaganda — natija bilan",
           "",

@@ -62,7 +62,7 @@ function Row({
 }
 
 const NOTIFY_ROWS: { key: keyof Settings; title: string; hint: string }[] = [
-  { key: "notifySoon", title: "⏰ 1 soat oldin", hint: "O'yin boshlanishidan oldin eslatma" },
+  { key: "notifySoon", title: "⏰ 1 soat oldin", hint: "O'yin boshlanishidan oldin eslatma va tarkiblar" },
   { key: "notifyStart", title: "🟢 Boshlanganda", hint: "Hakam hushtagi chalinishi bilan" },
   { key: "notifyEnd", title: "🏁 Tugaganda", hint: "Yakuniy hisob bilan" },
 ];

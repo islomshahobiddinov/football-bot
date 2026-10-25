@@ -1,4 +1,4 @@
-import type { AfEvent, MatchDetails } from "./api-football";
+import type { AfEvent, Lineup, LineupPlayer, MatchDetails } from "./api-football";
 import { escapeHtml } from "./bot";
 import { LEAGUES, type League, type Match, type StandingRow, type User } from "./db";
 import {
@@ -164,6 +164,38 @@ export function matchEndText(m: Match, d: MatchDetails | null, user: User, teams
   if (d.best) {
     const rating = d.best.rating.toFixed(1);
     lines.push(`⭐️ Eng yaxshi o'yinchi: <b>${escapeHtml(d.best.name)}</b> (${escapeHtml(d.best.team)}) — ${rating}`);
+  }
+  return lines.join("\n");
+}
+
+/** Asosiy tarkib qatorlari: darvozabon, himoya, yarim himoya, hujum (sxema bo'yicha). */
+function lineupRows(l: Lineup): string[] {
+  const players = l.startXI.map((s) => s.player);
+  const POS = ["G", "D", "M", "F"];
+  // grid: "qator:ustun"; bo'lmasa — pozitsiya bo'yicha.
+  const row = (p: LineupPlayer) => (p.grid ? Number(p.grid.split(":")[0]) : POS.indexOf(p.pos ?? "") + 1);
+  const col = (p: LineupPlayer) => (p.grid ? Number(p.grid.split(":")[1]) : 0);
+  const rows = new Map<number, LineupPlayer[]>();
+  for (const p of [...players].sort((a, b) => col(a) - col(b))) {
+    rows.set(row(p), [...(rows.get(row(p)) ?? []), p]);
+  }
+  return [...rows.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([r, list], i) => `${i === 0 && r === 1 ? "🧤 " : ""}${list.map((p) => escapeHtml(p.name)).join(", ")}`);
+}
+
+/** O'yin oldidan tarkiblar xabari. */
+export function lineupText(m: Match, lineups: { home: Lineup; away: Lineup }, user: User): string {
+  const home = teamName(m.homeName, m.homeId, user.favorites);
+  const away = teamName(m.awayName, m.awayId, user.favorites);
+  const lines = [
+    `📋 <b>Tarkiblar</b> · ${leagueLabel(m.league)}`,
+    `${home} – ${away} · 🕒 ${formatTime(m.kickoff)}`,
+  ];
+  for (const [name, l] of [[m.homeName, lineups.home], [m.awayName, lineups.away]] as const) {
+    lines.push("", `<b>${escapeHtml(name)}</b>${l.formation ? ` · ${escapeHtml(l.formation)}` : ""}`);
+    lines.push(...lineupRows(l));
+    if (l.coach?.name) lines.push(`👔 ${escapeHtml(l.coach.name)}`);
   }
   return lines.join("\n");
 }

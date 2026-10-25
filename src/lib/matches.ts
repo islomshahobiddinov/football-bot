@@ -81,7 +81,7 @@ async function saveMatches(list: ApiMatch[]) {
       // O'yin vaqti 1 soatdan ko'proq surilgan bo'lsa, xabarlar yangi vaqtga qaytadan yuboriladi.
       const old = kickoffs.get(m.id);
       const moved = old !== undefined && Math.abs(old - kickoff.getTime()) > HOUR;
-      const reset = moved ? { soonSent: false, startSent: false, endSent: false } : {};
+      const reset = moved ? { soonSent: false, startSent: false, endSent: false, lineupSent: false } : {};
       return db
         .insert(matches)
         .values({ id: m.id, ...values })

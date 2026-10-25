@@ -1,9 +1,9 @@
 import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
-import { apiFootballEnabled, fetchMatchDetails, type MatchDetails } from "./api-football";
+import { apiFootballEnabled, fetchLineups, fetchMatchDetails, type MatchDetails } from "./api-football";
 import { appButton, sendNotification, type InlineKeyboard } from "./bot";
 import { db, ensureSchema, matches, teams, users, type Match, type User } from "./db";
 import { isFinished, isLive, isUpcoming, OFF_STATUSES } from "./format";
-import { matchEndText, notificationText, type NotifyKind, type TeamLabels } from "./messages";
+import { lineupText, matchEndText, notificationText, type NotifyKind, type TeamLabels } from "./messages";
 import { ownerTelegramId } from "./users";
 
 const MINUTE = 60_000;
@@ -14,11 +14,16 @@ const START_FALLBACK_MS = 3 * MINUTE;
 const START_LATE_MS = 45 * MINUTE;
 const END_LATE_MS = 3.5 * HOUR;
 
-const FLAG = { soon: matches.soonSent, start: matches.startSent, end: matches.endSent } as const;
-const FIELD = { soon: "soonSent", start: "startSent", end: "endSent" } as const;
+const FLAG = {
+  soon: matches.soonSent,
+  start: matches.startSent,
+  end: matches.endSent,
+  lineup: matches.lineupSent,
+} as const;
+const FIELD = { soon: "soonSent", start: "startSent", end: "endSent", lineup: "lineupSent" } as const;
 
 /** Bir vaqtda bir necha jarayon ishlasa ham har bir xabar bir marta ketishi uchun. */
-async function claim(m: Match, kind: NotifyKind) {
+async function claim(m: Match, kind: keyof typeof FIELD) {
   const [row] = await db
     .update(matches)
     .set({ [FIELD[kind]]: true })
@@ -80,45 +85,100 @@ export async function runNotifications(): Promise<number> {
       if ((await claim(m, event.kind)) && event.send) toSend[event.kind].push(m);
     }
   }
-  if (!toSend.soon.length && !toSend.start.length && !toSend.end.length) return 0;
 
-  const app = appButton("📱 Barcha o'yinlar");
-  const keyboard: InlineKeyboard | undefined = app ? [[app]] : undefined;
   // Xabarlar faqat bot egasiga (OWNER_TELEGRAM_ID) ketadi.
   const owner = ownerTelegramId();
   const list = await db
     .select()
     .from(users)
     .where(and(eq(users.blocked, false), owner ? eq(users.telegramId, owner) : undefined));
+  const lineups = apiFootballEnabled() ? await dueLineups(now, list) : [];
+  if (!toSend.soon.length && !toSend.start.length && !toSend.end.length && !lineups.length) return 0;
+
+  const app = appButton("📱 Barcha o'yinlar");
+  const keyboard: InlineKeyboard | undefined = app ? [[app]] : undefined;
   const details = endDetails();
   let sent = 0;
   for (const user of list) {
+    const texts: string[] = [];
     for (const kind of ["end", "start", "soon"] as const) {
       const games = toSend[kind].filter((m) => wants(user, kind, m));
       if (!games.length) continue;
       // API-Football ulangan bo'lsa, har bir tugagan o'yin statistikasi bilan alohida xabarda.
-      const texts = kind === "end" && apiFootballEnabled()
-        ? await Promise.all(games.map(async (m) => {
-            const { data, labels } = await details(m);
-            return matchEndText(m, data, user, labels);
-          }))
-        : [notificationText(kind, games, user)];
-      let blocked = false;
-      for (const text of texts) {
-        const result = await sendNotification(user.telegramId, text, keyboard);
-        if (result === "ok") sent++;
-        if (result === "blocked") {
-          await db.update(users).set({ blocked: true }).where(eq(users.id, user.id));
-          blocked = true;
-          break;
+      if (kind === "end" && apiFootballEnabled()) {
+        for (const m of games) {
+          const { data, labels } = await details(m);
+          texts.push(matchEndText(m, data, user, labels));
         }
-        // Telegram cheklovi: sekundiga ~30 xabar.
-        await new Promise((r) => setTimeout(r, 40));
+      } else {
+        texts.push(notificationText(kind, games, user));
       }
-      if (blocked) break;
+    }
+    for (const { m, data } of lineups) {
+      if (wants(user, "soon", m)) texts.push(lineupText(m, data, user));
+    }
+
+    for (const text of texts) {
+      const result = await sendNotification(user.telegramId, text, keyboard);
+      if (result === "ok") sent++;
+      if (result === "blocked") {
+        await db.update(users).set({ blocked: true }).where(eq(users.id, user.id));
+        break;
+      }
+      // Telegram cheklovi: sekundiga ~30 xabar.
+      await new Promise((r) => setTimeout(r, 40));
     }
   }
   return sent;
+}
+
+// Tarkiblar odatda o'yindan 20–60 daqiqa oldin e'lon qilinadi: shu oraliqda vaqti-vaqti bilan
+// tekshiriladi (API-Football bepul tarifi kuniga 100 ta so'rov).
+const LINEUP_FROM_MS = 55 * MINUTE;
+const LINEUP_UNTIL_MS = 10 * MINUTE;
+const LINEUP_EVERY_MS = 10 * MINUTE;
+const lineupChecks = ((globalThis as unknown as { lineupChecks?: Map<number, number> }).lineupChecks ??= new Map());
+
+/** E'lon qilingan tarkiblar (yuborilgan deb belgilangan). Faqat kimgadir kerak o'yinlar tekshiriladi. */
+async function dueLineups(now: number, recipients: User[]) {
+  const pending = await db
+    .select()
+    .from(matches)
+    .where(
+      and(
+        eq(matches.lineupSent, false),
+        gte(matches.kickoff, new Date(now - LINEUP_UNTIL_MS)),
+        lte(matches.kickoff, new Date(now + LINEUP_FROM_MS)),
+      ),
+    );
+  const found: { m: Match; data: NonNullable<Awaited<ReturnType<typeof fetchLineups>>> }[] = [];
+  for (const m of pending) {
+    if (OFF_STATUSES.includes(m.status) || isFinished(m.status)) continue;
+    if (!recipients.some((u) => wants(u, "soon", m))) continue;
+    const last = lineupChecks.get(m.id);
+    if (last && now - last < LINEUP_EVERY_MS) continue;
+    lineupChecks.set(m.id, now);
+    const data = await fetchLineups(m, (await teamInfo(m)).names);
+    if (data && (await claim(m, "lineup"))) found.push({ m, data });
+  }
+  return found;
+}
+
+/** Jamoalarning to'liq nomlari (API-Football'da qidirish uchun) va qisqa belgilari. */
+async function teamInfo(m: Match) {
+  const ids = [m.homeId, m.awayId].filter((id) => id !== null);
+  const rows = ids.length ? await db.select().from(teams).where(inArray(teams.id, ids)) : [];
+  const team = (id: number | null) => rows.find((t) => t.id === id);
+  return {
+    names: {
+      home: team(m.homeId)?.name ?? m.homeName,
+      away: team(m.awayId)?.name ?? m.awayName,
+    },
+    labels: {
+      home: team(m.homeId)?.tla ?? m.homeName.slice(0, 3).toUpperCase(),
+      away: team(m.awayId)?.tla ?? m.awayName.slice(0, 3).toUpperCase(),
+    } satisfies TeamLabels,
+  };
 }
 
 /** Tugagan o'yinlar tafsilotlari: har bir o'yin uchun API'ga bir marta murojaat qilinadi. */
@@ -127,20 +187,10 @@ function endDetails() {
   return (m: Match) => {
     let entry = cache.get(m.id);
     if (!entry) {
-      entry = (async () => {
-        const ids = [m.homeId, m.awayId].filter((id) => id !== null);
-        const rows = ids.length ? await db.select().from(teams).where(inArray(teams.id, ids)) : [];
-        const team = (id: number | null) => rows.find((t) => t.id === id);
-        const names = {
-          home: team(m.homeId)?.name ?? m.homeName,
-          away: team(m.awayId)?.name ?? m.awayName,
-        };
-        const labels = {
-          home: team(m.homeId)?.tla ?? m.homeName.slice(0, 3).toUpperCase(),
-          away: team(m.awayId)?.tla ?? m.awayName.slice(0, 3).toUpperCase(),
-        };
-        return { data: await fetchMatchDetails(m, names), labels };
-      })();
+      entry = teamInfo(m).then(async ({ names, labels }) => ({
+        data: await fetchMatchDetails(m, names),
+        labels,
+      }));
       cache.set(m.id, entry);
     }
     return entry;

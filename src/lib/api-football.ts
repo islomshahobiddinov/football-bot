@@ -53,6 +53,19 @@ export type MatchDetails = {
   best: { name: string; team: string; rating: number } | null;
 };
 
+const LIST_TTL_MS = 30 * 60_000;
+
+// Kunlik limitni tejash uchun (bitta jarayon ichida): football-data id → API-Football id
+// va ligalarning kunlik o'yinlar ro'yxati.
+const cache = ((globalThis as unknown as { afCache?: AfCache }).afCache ??= {
+  ids: new Map(),
+  lists: new Map(),
+});
+type AfCache = {
+  ids: Map<number, number>;
+  lists: Map<string, { at: number; list: AfFixture[] }>;
+};
+
 export function apiFootballEnabled() {
   return !!process.env.API_FOOTBALL_KEY;
 }
@@ -105,10 +118,17 @@ function similarity(a: string, b: string) {
  * yakuniy hisob va jamoa nomlari bo'yicha. `names` — jamoalarning to'liq nomlari (bo'lsa).
  */
 async function findFixtureId(m: Match, names: { home: string; away: string }) {
+  const known = cache.ids.get(m.id);
+  if (known) return known;
   const date = m.kickoff.toISOString().slice(0, 10);
-  const list = await get<AfFixture>(
-    `/fixtures?league=${LEAGUE_IDS[m.league]}&season=${seasonOf(m.kickoff)}&date=${date}`,
-  );
+  const path = `/fixtures?league=${LEAGUE_IDS[m.league]}&season=${seasonOf(m.kickoff)}&date=${date}`;
+  // O'yin oldidan bir kunlik ro'yxat bir necha o'yin uchun qayta ishlatiladi (hisob kerak emas).
+  const listed = m.homeScore === null ? cache.lists.get(path) : undefined;
+  let list: AfFixture[] | null = listed && Date.now() - listed.at < LIST_TTL_MS ? listed.list : null;
+  if (!list) {
+    list = await get<AfFixture>(path);
+    if (list) cache.lists.set(path, { at: Date.now(), list });
+  }
   if (!list) return null;
   const kickoff = m.kickoff.getTime() / 1000;
   const candidates = list.filter(
@@ -123,8 +143,36 @@ async function findFixtureId(m: Match, names: { home: string; away: string }) {
       score: similarity(names.home, f.teams.home.name) + similarity(names.away, f.teams.away.name),
     }))
     .sort((a, b) => b.score - a.score);
-  if (candidates.length === 1) return scored[0].id;
-  return scored[0]?.score ? scored[0].id : null;
+  const id = candidates.length === 1 || scored[0]?.score ? scored[0].id : null;
+  if (id) cache.ids.set(m.id, id);
+  else console.warn(`API-Football: o'yin topilmadi (${m.homeName} – ${m.awayName})`);
+  return id;
+}
+
+export type LineupPlayer = { name: string; number: number | null; pos: string | null; grid: string | null };
+
+export type Lineup = {
+  team: AfTeam;
+  formation: string | null;
+  startXI: { player: LineupPlayer }[];
+  coach: { name: string | null } | null;
+};
+
+/** Tarkiblar: hali e'lon qilinmagan bo'lsa yoki API ishlamasa — null. */
+export async function fetchLineups(
+  m: Match,
+  names: { home: string; away: string },
+): Promise<{ home: Lineup; away: Lineup } | null> {
+  if (!apiFootballEnabled()) return null;
+  const id = await findFixtureId(m, names);
+  if (!id) return null;
+  const list = await get<Lineup>(`/fixtures/lineups?fixture=${id}`);
+  const full = list?.filter((l) => l.startXI.length >= 11);
+  if (!full || full.length < 2) return null;
+  const [first, second] = full;
+  // API tartibi uy/mehmon bo'yicha bo'lishi kafolatlanmagan — nomlar bilan solishtiriladi.
+  const swap = similarity(names.home, second.team.name) > similarity(names.home, first.team.name);
+  return swap ? { home: second, away: first } : { home: first, away: second };
 }
 
 /** Tugagan o'yin tafsilotlari; topilmasa yoki API ishlamasa — null (xabar oddiy ko'rinishda ketadi). */
@@ -134,10 +182,7 @@ export async function fetchMatchDetails(
 ): Promise<MatchDetails | null> {
   if (!apiFootballEnabled()) return null;
   const id = await findFixtureId(m, names);
-  if (!id) {
-    console.warn(`API-Football: o'yin topilmadi (${m.homeName} – ${m.awayName})`);
-    return null;
-  }
+  if (!id) return null;
   const [f] = (await get<AfFixtureDetails>(`/fixtures?id=${id}`)) ?? [];
   if (!f) return null;
 

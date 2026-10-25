@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS matches (
   soon_sent INTEGER NOT NULL DEFAULT 0,
   start_sent INTEGER NOT NULL DEFAULT 0,
   end_sent INTEGER NOT NULL DEFAULT 0,
+  lineup_sent INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
 CREATE INDEX IF NOT EXISTS matches_kickoff ON matches(kickoff);
@@ -74,6 +75,11 @@ export const db = drizzle(client, { schema });
 
 async function migrate() {
   await client.executeMultiple(SCHEMA_SQL);
+  // Tarkiblar xabari keyinroq qo'shildi: eski bazalarga ustun qo'shiladi.
+  const columns = await client.execute("PRAGMA table_info(matches)");
+  if (!columns.rows.some((c) => c.name === "lineup_sent")) {
+    await client.execute("ALTER TABLE matches ADD COLUMN lineup_sent INTEGER NOT NULL DEFAULT 0");
+  }
   // Chempionlar ligasi keyinroq qo'shildi: avvalgi foydalanuvchilarga bir marta yoqiladi.
   const added = await client.execute("SELECT 1 FROM kv WHERE key = 'migration:CL'");
   if (!added.rows.length) {
