@@ -3,7 +3,14 @@ import { apiFootballEnabled, fetchLineups, fetchMatchDetails, type MatchDetails 
 import { appButton, sendNotification, type InlineKeyboard } from "./bot";
 import { db, ensureSchema, matches, teams, users, type Match, type User } from "./db";
 import { isFinished, isLive, isUpcoming, OFF_STATUSES } from "./format";
-import { lineupText, matchEndText, notificationText, type NotifyKind, type TeamLabels } from "./messages";
+import {
+  lineupText,
+  matchEndText,
+  notificationText,
+  ratingsText,
+  type NotifyKind,
+  type TeamLabels,
+} from "./messages";
 import { ownerTelegramId } from "./users";
 
 const MINUTE = 60_000;
@@ -109,6 +116,9 @@ export async function runNotifications(): Promise<number> {
         for (const m of games) {
           const { data, labels } = await details(m);
           texts.push(matchEndText(m, data, user, labels));
+          // O'yinchilar baholari — alohida xabarda, natijadan keyin.
+          const ratings = ratingsText(m, data, user);
+          if (ratings) texts.push(ratings);
         }
       } else {
         texts.push(notificationText(kind, games, user));

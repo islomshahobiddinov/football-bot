@@ -38,8 +38,24 @@ type AfFixtureDetails = AfFixture & {
   statistics?: { team: AfTeam; statistics: AfStat[] }[];
   players?: {
     team: AfTeam;
-    players: { player: { name: string }; statistics: { games: { rating: string | null } }[] }[];
+    players: {
+      player: { name: string };
+      statistics: {
+        games: { rating: string | null; minutes: number | null; substitute: boolean | null };
+        goals: { total: number | null; assists: number | null };
+      }[];
+    }[];
   }[];
+};
+
+/** O'yinchi bahosi (API-Football reytingi, 0–10). */
+export type PlayerRating = {
+  name: string;
+  rating: number;
+  minutes: number | null;
+  substitute: boolean;
+  goals: number;
+  assists: number;
 };
 
 export type MatchDetails = {
@@ -52,6 +68,8 @@ export type MatchDetails = {
   /** Statistika turi ("Ball Possession", "Total Shots", ...) → [uy, mehmon]. */
   stats: Map<string, [AfStat["value"], AfStat["value"]]>;
   best: { name: string; team: string; rating: number } | null;
+  /** Maydonga tushgan va baho olgan o'yinchilar, eng yuqori bahodan boshlab. */
+  ratings: { home: PlayerRating[]; away: PlayerRating[] };
 };
 
 const LIST_TTL_MS = 30 * 60_000;
@@ -192,12 +210,25 @@ export async function fetchMatchDetails(
   for (const s of home) stats.set(s.type, [s.value, away.find((a) => a.type === s.type)?.value ?? null]);
 
   let best: MatchDetails["best"] = null;
+  const ratings: MatchDetails["ratings"] = { home: [], away: [] };
   for (const side of f.players ?? []) {
     for (const p of side.players) {
-      const rating = Number(p.statistics[0]?.games.rating);
-      if (rating && (!best || rating > best.rating)) best = { name: p.player.name, team: side.team.name, rating };
+      const s = p.statistics[0];
+      const rating = Number(s?.games.rating);
+      if (!rating) continue;
+      if (!best || rating > best.rating) best = { name: p.player.name, team: side.team.name, rating };
+      ratings[side.team.id === homeId ? "home" : "away"].push({
+        name: p.player.name,
+        rating,
+        minutes: s.games.minutes,
+        substitute: !!s.games.substitute,
+        goals: s.goals.total ?? 0,
+        assists: s.goals.assists ?? 0,
+      });
     }
   }
+  ratings.home.sort((a, b) => b.rating - a.rating);
+  ratings.away.sort((a, b) => b.rating - a.rating);
 
   const pen = f.score.penalty;
   return {
@@ -208,5 +239,6 @@ export async function fetchMatchDetails(
     events: f.events ?? [],
     stats,
     best,
+    ratings,
   };
 }

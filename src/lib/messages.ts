@@ -1,4 +1,4 @@
-import type { AfEvent, Lineup, LineupPlayer, MatchDetails } from "./api-football";
+import type { AfEvent, Lineup, LineupPlayer, MatchDetails, PlayerRating } from "./api-football";
 import { escapeHtml } from "./bot";
 import { LEAGUES, type League, type Match, type StandingRow, type User } from "./db";
 import {
@@ -165,6 +165,33 @@ export function matchEndText(m: Match, d: MatchDetails | null, user: User, teams
     const rating = d.best.rating.toFixed(1);
     lines.push(`⭐️ Eng yaxshi o'yinchi: <b>${escapeHtml(d.best.name)}</b> (${escapeHtml(d.best.team)}) — ${rating}`);
   }
+  return lines.join("\n");
+}
+
+/** Baho rangi: 🟢 7.0 va yuqori, 🟡 6.0–6.9, 🔴 6.0 dan past. */
+const ratingMark = (r: number) => (r >= 7 ? "🟢" : r >= 6 ? "🟡" : "🔴");
+
+function ratingLine(p: PlayerRating, best: boolean) {
+  const marks = "⚽️".repeat(p.goals) + (p.assists ? ` ${"🅰️".repeat(p.assists)}` : "");
+  const sub = p.substitute ? ` <i>(${p.minutes ?? "?"}')</i>` : "";
+  const name = best ? `<b>${escapeHtml(p.name)}</b> ⭐️` : escapeHtml(p.name);
+  return `${ratingMark(p.rating)} <b>${p.rating.toFixed(1)}</b>  ${name}${sub}${marks ? ` ${marks.trim()}` : ""}`;
+}
+
+/** O'yin tugagach o'yinchilar baholari (API-Football reytingi); baholar bo'lmasa — null. */
+export function ratingsText(m: Match, d: MatchDetails | null, user: User): string | null {
+  if (!d || (!d.ratings.home.length && !d.ratings.away.length)) return null;
+  const home = teamName(m.homeName, m.homeId, user.favorites);
+  const away = teamName(m.awayName, m.awayId, user.favorites);
+  const lines = [`📊 <b>O'yinchilar baholari</b>`, `${home} ${score(m)} ${away}`];
+  const top = d.best?.rating;
+  for (const [name, list] of [[m.homeName, d.ratings.home], [m.awayName, d.ratings.away]] as const) {
+    if (!list.length) continue;
+    const avg = list.reduce((sum, p) => sum + p.rating, 0) / list.length;
+    lines.push("", `<b>${escapeHtml(name)}</b> · o'rtacha ${avg.toFixed(2)}`);
+    lines.push(...list.map((p) => ratingLine(p, p.rating === top)));
+  }
+  lines.push("", "<i>Qavsda — zaxiradan chiqib o'ynagan daqiqalari.</i>");
   return lines.join("\n");
 }
 
