@@ -1,6 +1,6 @@
-import { and, eq, gte, lte, or } from "drizzle-orm";
-import { appButton, sendNotification, type InlineKeyboard } from "./bot";
-import { csMapInfo, type MapInfo } from "./cs-maps";
+import { and, eq, gte, like, lte, or } from "drizzle-orm";
+import { appButton, editMessage, sendTrackedNotification, type InlineKeyboard } from "./bot";
+import { csMapInfo, mapNamesEnabled, type MapInfo } from "./cs-maps";
 import {
   csMapEndText,
   csMatchEndText,
@@ -9,7 +9,7 @@ import {
   finishedMaps,
   type CsNotifyKind,
 } from "./cs-messages";
-import { csMatches, db, ensureSchema, users, type CsMatch, type User } from "./db";
+import { csCache, csMatches, db, ensureSchema, users, type CsMatch, type User } from "./db";
 import { CS_OFF_STATUSES, csIsFinished, csIsLive, csIsUpcoming } from "./format";
 import { ownerTelegramId } from "./users";
 
@@ -115,6 +115,15 @@ export async function runCsNotifications(): Promise<number> {
     }
     maps.push(...(await dueMaps(m)));
   }
+  const app = appButton("📱 CS2 o'yinlari", "/cs2");
+  const keyboard: InlineKeyboard | undefined = app ? [[app]] : undefined;
+  // Xarita nomlari va raundlar (bo3.gg) — har bir o'yin uchun bir marta, faqat kerak bo'lsa.
+  const infos = new Map<number, Promise<Map<number, MapInfo>>>();
+  const mapInfo = (m: CsMatch) => {
+    if (!infos.has(m.id)) infos.set(m.id, csMapInfo(m));
+    return infos.get(m.id)!;
+  };
+  await completePendingEdits(mapInfo, keyboard);
   if (!toSend.soon.length && !toSend.start.length && !toSend.end.length && !maps.length) return 0;
 
   // Xabarlar faqat bot egasiga (OWNER_TELEGRAM_ID) ketadi.
@@ -124,39 +133,101 @@ export async function runCsNotifications(): Promise<number> {
     .from(users)
     .where(and(eq(users.blocked, false), owner ? eq(users.telegramId, owner) : undefined));
 
-  const app = appButton("📱 CS2 o'yinlari", "/cs2");
-  const keyboard: InlineKeyboard | undefined = app ? [[app]] : undefined;
-  // Xarita nomlari va raundlar (bo3.gg) — har bir o'yin uchun bir marta, faqat kerak bo'lsa.
-  const infos = new Map<number, Promise<Map<number, MapInfo>>>();
-  const mapInfo = (m: CsMatch) => {
-    if (!infos.has(m.id)) infos.set(m.id, csMapInfo(m));
-    return infos.get(m.id)!;
-  };
   let sent = 0;
   for (const user of list) {
-    const texts: string[] = [];
+    // `position` bo'lsa — raundlar keyin kelsa xabar tahrirlanadi (null — yakuniy xabar).
+    const items: { text: string; edit?: { m: CsMatch; position: number | null } }[] = [];
     for (const { m, position } of maps) {
-      if (wantsMaps(user, m)) texts.push(csMapEndText(m, position, user, await mapInfo(m)));
+      if (!wantsMaps(user, m)) continue;
+      const info = await mapInfo(m);
+      items.push({
+        text: csMapEndText(m, position, user, info),
+        edit: roundsMissing(m, info, position) ? { m, position } : undefined,
+      });
     }
     // Har bir tugagan o'yin xaritalar bilan alohida xabarda.
     for (const m of toSend.end) {
-      if (wants(user, "end", m)) texts.push(csMatchEndText(m, user, await mapInfo(m)));
+      if (!wants(user, "end", m)) continue;
+      const info = await mapInfo(m);
+      items.push({
+        text: csMatchEndText(m, user, info),
+        edit: roundsMissing(m, info, null) ? { m, position: null } : undefined,
+      });
     }
     for (const kind of ["start", "soon"] as const) {
       const games = toSend[kind].filter((m) => wants(user, kind, m));
-      if (games.length) texts.push(csNotificationText(kind, games, user));
+      if (games.length) items.push({ text: csNotificationText(kind, games, user) });
     }
 
-    for (const text of texts) {
-      const result = await sendNotification(user.telegramId, text, keyboard);
-      if (result === "ok") sent++;
-      if (result === "blocked") {
+    for (const { text, edit } of items) {
+      const { status, messageId } = await sendTrackedNotification(user.telegramId, text, keyboard);
+      if (status === "ok") sent++;
+      if (status === "blocked") {
         await db.update(users).set({ blocked: true }).where(eq(users.id, user.id));
         break;
+      }
+      if (edit && messageId !== null) {
+        const pending: PendingEdit = {
+          matchId: edit.m.id,
+          position: edit.position,
+          userId: user.id,
+          chatId: user.telegramId,
+          messageId,
+          until: Date.now() + EDIT_WAIT_MS,
+        };
+        const key = `edit:${edit.m.id}:${edit.position ?? "end"}:${user.id}`;
+        await db
+          .insert(csCache)
+          .values({ key, data: pending, fetchedAt: new Date() })
+          .onConflictDoUpdate({ target: csCache.key, set: { data: pending, fetchedAt: new Date() } });
       }
       // Telegram cheklovi: sekundiga ~30 xabar.
       await new Promise((r) => setTimeout(r, 40));
     }
   }
   return sent;
+}
+
+// bo3.gg raundlar hisobini kechikib yozishi mumkin (o'yin tugagach ~15 daqiqagacha): xabar darhol
+// ketadi, hisob kelgach — tahrirlanadi. Shuncha vaqtdan keyin kutilmaydi.
+const EDIT_WAIT_MS = 40 * MINUTE;
+
+type PendingEdit = {
+  matchId: number;
+  /** Xarita tartib raqami; null — "O'yin tugadi" xabari. */
+  position: number | null;
+  userId: number;
+  chatId: string;
+  messageId: number;
+  until: number;
+};
+
+/** Tugagan xarita(lar)ning raundlari hali yo'qmi (bo3.gg yoqilgan bo'lsa). */
+function roundsMissing(m: CsMatch, info: Map<number, MapInfo>, position: number | null) {
+  if (!mapNamesEnabled()) return false;
+  const positions = position === null ? finishedMaps(m).map((g) => g.position) : [position];
+  return positions.some((p) => !info.get(p)?.rounds);
+}
+
+/** Raundlarsiz yuborilgan xabarlarni hisob kelgach yangilaydi. */
+async function completePendingEdits(
+  mapInfo: (m: CsMatch) => Promise<Map<number, MapInfo>>,
+  keyboard: InlineKeyboard | undefined,
+) {
+  const rows = await db.select().from(csCache).where(like(csCache.key, "edit:%"));
+  for (const row of rows) {
+    const p = row.data as PendingEdit;
+    const drop = () => db.delete(csCache).where(eq(csCache.key, row.key));
+    const m = await db.query.csMatches.findFirst({ where: eq(csMatches.id, p.matchId) });
+    const user = await db.query.users.findFirst({ where: eq(users.id, p.userId) });
+    if (!m || !user || Date.now() > p.until) {
+      await drop();
+      continue;
+    }
+    const info = await mapInfo(m);
+    if (roundsMissing(m, info, p.position)) continue;
+    const text = p.position === null ? csMatchEndText(m, user, info) : csMapEndText(m, p.position, user, info);
+    await editMessage(p.chatId, p.messageId, text, keyboard);
+    await drop();
+  }
 }

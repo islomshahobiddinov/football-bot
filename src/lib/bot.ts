@@ -86,9 +86,18 @@ export async function sendNotification(
   html: string,
   keyboard?: InlineKeyboard,
 ): Promise<"ok" | "blocked" | "error"> {
-  const res = await tgCall("sendMessage", messageBody(chatId, html, keyboard));
-  if (res.ok) return "ok";
-  return res.error_code === 403 ? "blocked" : "error";
+  return (await sendTrackedNotification(chatId, html, keyboard)).status;
+}
+
+/** sendNotification kabi, lekin xabar id'sini ham qaytaradi (keyinroq tahrirlash uchun). */
+export async function sendTrackedNotification(
+  chatId: string | number,
+  html: string,
+  keyboard?: InlineKeyboard,
+): Promise<{ status: "ok" | "blocked" | "error"; messageId: number | null }> {
+  const res = await tgCall<{ message_id: number }>("sendMessage", messageBody(chatId, html, keyboard));
+  if (res.ok) return { status: "ok", messageId: res.result?.message_id ?? null };
+  return { status: res.error_code === 403 ? "blocked" : "error", messageId: null };
 }
 
 export function editMessage(
