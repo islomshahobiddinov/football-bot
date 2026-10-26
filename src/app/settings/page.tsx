@@ -229,6 +229,26 @@ export default function SettingsPage() {
         )}
       </div>
 
+      <div className="space-y-1.5">
+        <SectionTitle>📰 Yangiliklar</SectionTitle>
+        <Card className="py-1">
+          <ul className="divide-y divide-line">
+            <Row
+              title="⚽️ Futbol"
+              hint="sports.uz — chiqishi bilan"
+              checked={s.newsFootball}
+              onChange={(v) => update({ newsFootball: v })}
+            />
+            <Row
+              title="🎮 CS2"
+              hint="dust2.us — o'zbekchaga avtomatik tarjima"
+              checked={s.newsCs}
+              onChange={(v) => update({ newsCs: v })}
+            />
+          </ul>
+        </Card>
+      </div>
+
       <FavoritesCard />
       <CsFavoritesCard />
 

@@ -25,7 +25,7 @@ export const PATCH = route(async (request) => {
   if (Array.isArray(body.csTiers)) {
     patch.csTiers = CS_TIERS.filter((t) => (body.csTiers as unknown[]).some((v) => isCsTier(v) && v === t));
   }
-  for (const key of ["notifySoon", "notifyStart", "notifyEnd", "onlyFavorites", "csNotifyMaps"] as const) {
+  for (const key of ["notifySoon", "notifyStart", "notifyEnd", "onlyFavorites", "csNotifyMaps", "newsFootball", "newsCs"] as const) {
     if (typeof body[key] === "boolean") patch[key] = body[key];
   }
   const updated = Object.keys(patch).length ? await updateUser(user, patch) : user;

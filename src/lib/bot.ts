@@ -89,6 +89,16 @@ export async function sendNotification(
   return (await sendTrackedNotification(chatId, html, keyboard)).status;
 }
 
+/** Yangilik: maqola havolasi rasmli ko'rinish (preview) bilan. */
+export async function sendNews(chatId: string | number, html: string, url: string): Promise<"ok" | "blocked" | "error"> {
+  const res = await tgCall("sendMessage", {
+    ...messageBody(chatId, html),
+    link_preview_options: { url, prefer_large_media: true },
+  });
+  if (res.ok) return "ok";
+  return res.error_code === 403 ? "blocked" : "error";
+}
+
 /** sendNotification kabi, lekin xabar id'sini ham qaytaradi (keyinroq tahrirlash uchun). */
 export async function sendTrackedNotification(
   chatId: string | number,

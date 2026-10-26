@@ -13,6 +13,9 @@ export type Settings = {
   csFavorites: number[];
   /** CS2: har bir xarita tugaganda natija. */
   csNotifyMaps: boolean;
+  /** Yangiliklar: futbol (sports.uz) va CS2 (dust2.us, tarjima). */
+  newsFootball: boolean;
+  newsCs: boolean;
 };
 
 export type Me = {

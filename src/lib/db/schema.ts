@@ -35,6 +35,9 @@ export const users = sqliteTable("users", {
   csFavorites: text("cs_favorites", { mode: "json" }).$type<number[]>().notNull().default(sql`'[]'`),
   // CS2: har bir xarita tugaganda natija.
   csNotifyMaps: integer("cs_notify_maps", { mode: "boolean" }).notNull().default(true),
+  // Yangiliklar: futbol (sports.uz) va CS2 (dust2.us, tarjima).
+  newsFootball: integer("news_football", { mode: "boolean" }).notNull().default(true),
+  newsCs: integer("news_cs", { mode: "boolean" }).notNull().default(true),
   // Botni bloklagan — xabar yuborilmaydi (/start bosilsa qayta yoqiladi).
   blocked: integer("blocked", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
@@ -152,6 +155,25 @@ export const csCache = sqliteTable("cs_cache", {
   fetchedAt: integer("fetched_at", { mode: "timestamp_ms" }).notNull(),
 });
 
+// ---- Yangiliklar (RSS) --------------------------------------------------------
+
+export const news = sqliteTable(
+  "news",
+  {
+    // RSS guid (bo'lmasa — havola).
+    id: text("id").primaryKey(),
+    kind: text("kind").$type<"football" | "cs">().notNull(),
+    // O'zbekcha (lotin) sarlavha va qisqa mazmun.
+    title: text("title").notNull(),
+    summary: text("summary"),
+    link: text("link").notNull(),
+    publishedAt: integer("published_at", { mode: "timestamp_ms" }).notNull(),
+    sent: integer("sent", { mode: "boolean" }).notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("news_published").on(t.publishedAt)],
+);
+
 export type StandingRow = {
   position: number;
   teamId: number;
@@ -174,3 +196,4 @@ export type Team = typeof teams.$inferSelect;
 export type Match = typeof matches.$inferSelect;
 export type CsMatch = typeof csMatches.$inferSelect;
 export type CsTeam = typeof csTeams.$inferSelect;
+export type News = typeof news.$inferSelect;

@@ -372,6 +372,10 @@ function settingsView(user: User): View {
       [{ text: `${mark(user.notifyEnd)} O'yin tugaganda (natija)`, callback_data: "ns:end" }],
       [{ text: `${mark(user.onlyFavorites)} Faqat sevimli jamoalar`, callback_data: "ns:fav" }],
       [
+        { text: `${mark(user.newsFootball)} 📰 Futbol yangiliklari`, callback_data: "ns:nf" },
+        { text: `${mark(user.newsCs)} 📰 CS2 yangiliklari`, callback_data: "ns:nc" },
+      ],
+      [
         { text: "⚽️ Chempionatlar", callback_data: "lgs" },
         { text: "⭐ Jamoalar", callback_data: "tml" },
       ],
@@ -535,7 +539,14 @@ async function onCallback(query: NonNullable<Update["callback_query"]>) {
       return edit(settingsView(user));
     case "ns": {
       const field = (
-        { soon: "notifySoon", start: "notifyStart", end: "notifyEnd", fav: "onlyFavorites" } as const
+        {
+          soon: "notifySoon",
+          start: "notifyStart",
+          end: "notifyEnd",
+          fav: "onlyFavorites",
+          nf: "newsFootball",
+          nc: "newsCs",
+        } as const
       )[arg as "soon"];
       if (!field) break;
       user = await updateUser(user, { [field]: !user[field] });

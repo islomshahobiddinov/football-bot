@@ -84,5 +84,7 @@ export function settingsOf(user: User) {
     csTiers: user.csTiers,
     csFavorites: user.csFavorites,
     csNotifyMaps: user.csNotifyMaps,
+    newsFootball: user.newsFootball,
+    newsCs: user.newsCs,
   };
 }
