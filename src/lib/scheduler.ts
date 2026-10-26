@@ -18,21 +18,27 @@ export async function runTick(): Promise<number> {
   } catch (err) {
     console.error("CS2 o'yinlarini yangilash xatosi:", err);
   }
-  let sent = await runNotifications();
+  let sent = 0;
+  try {
+    sent += await runNotifications();
+  } catch (err) {
+    console.error("Futbol xabarlari xatosi:", err);
+  }
   try {
     sent += await runCsNotifications();
   } catch (err) {
     console.error("CS2 xabarlari xatosi:", err);
   }
-  try {
-    sent += await runChess();
-  } catch (err) {
-    console.error("Shaxmat xatosi:", err);
-  }
+  // Yangiliklar shaxmatdan oldin: shaxmatning birinchi tekshiruvi (o'nlab Lichess so'rovi) ularni kechiktirmasin.
   try {
     sent += await runNews();
   } catch (err) {
     console.error("Yangiliklar xatosi:", err);
+  }
+  try {
+    sent += await runChess();
+  } catch (err) {
+    console.error("Shaxmat xatosi:", err);
   }
   return sent;
 }

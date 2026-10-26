@@ -44,12 +44,17 @@ export type LiGame = { id: string; players: [LiPlayer, LiPlayer]; status: string
 
 export type LiStanding = LiPlayer & { played?: number; score?: number; rank?: number };
 
+// Lichess 429 qaytarsa, qoidasi bo'yicha bir daqiqa so'rov yuborilmaydi (bitta jarayon ichida).
+const limits = ((globalThis as unknown as { lichessLimit?: { until: number } }).lichessLimit ??= { until: 0 });
+
 async function get<T>(path: string): Promise<T> {
+  if (Date.now() < limits.until) throw new Error(`Lichess: so'rovlar limiti, kutilmoqda (${path})`);
   const res = await fetch(`${BASE}${path}`, {
     headers: { Accept: "application/json", "User-Agent": "football-bot (Telegram bot)" },
     signal: AbortSignal.timeout(20_000),
     cache: "no-store",
   });
+  if (res.status === 429) limits.until = Date.now() + MINUTE;
   if (!res.ok) throw new Error(`Lichess ${res.status}: ${path}`);
   return (await res.json()) as T;
 }

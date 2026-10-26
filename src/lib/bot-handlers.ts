@@ -18,6 +18,7 @@ import {
 } from "./cs";
 import { fetchRound, fetchStandings, fetchTour, trackedTours, upcomingTours } from "./chess";
 import { gameLine, roundLabel, roundStart, standingsBlock, tourDates } from "./chess-messages";
+import { latestNews, newsListText } from "./news";
 import { csGroupedLines, csMatchLine, csStandingsBlock, tournamentTitle } from "./cs-messages";
 import {
   addDays,
@@ -526,6 +527,7 @@ async function onMessage(message: Message) {
           "/table — turnir jadvali",
           "/cs — CS2: o'yinlar, jonli, natijalar, turnirlar",
           "/chess — shaxmat turnirlari: jadval va natijalar",
+          "/news — soʻnggi yangiliklar",
           "/leagues — chempionatlarni tanlash",
           "/teams — sevimli jamoalar",
           "/settings — xabarlar sozlamalari",
@@ -562,11 +564,13 @@ async function onMessage(message: Message) {
       return send(user, csDayView(user, 0));
     case "/chess":
       return send(user, chessListView());
+    case "/news":
+      return send(user, { text: newsListText(await latestNews(user)) });
   }
 
   await sendMessage(
     user.telegramId,
-    "Buyruqlar: /today, /tomorrow, /live, /results, /table, /cs, /chess, /leagues, /teams, /settings",
+    "Buyruqlar: /today, /tomorrow, /live, /results, /table, /cs, /chess, /news, /leagues, /teams, /settings",
     withApp(),
   );
 }

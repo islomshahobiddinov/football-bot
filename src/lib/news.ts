@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray, like } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like } from "drizzle-orm";
 import { escapeHtml, sendNews } from "./bot";
 import { csTeams, db, ensureSchema, kv, news, users, type News, type User } from "./db";
+import { formatDay, formatTime } from "./format";
 import { cyrillicToLatin } from "./translit";
 import { ownerTelegramId } from "./users";
 
@@ -176,6 +177,29 @@ function newsText(n: News) {
 const wantsNews = (user: User, n: News) =>
   n.kind === "football" ? user.newsFootball : n.kind === "cs" ? user.newsCs : user.newsChess;
 
+/** /news buyrug'i uchun: foydalanuvchi yoqqan bo'limlarning oxirgi yangiliklari (yangilari birinchi). */
+export async function latestNews(user: User, limit = 10) {
+  await ensureSchema();
+  const kinds = (["football", "cs", "chess"] as const).filter((k) =>
+    wantsNews(user, { kind: k } as News),
+  );
+  if (!kinds.length) return [];
+  return db.select().from(news).where(inArray(news.kind, [...kinds])).orderBy(desc(news.publishedAt)).limit(limit);
+}
+
+/** /news ro'yxati: har bir yangilik — havolali sarlavha va vaqt. */
+export function newsListText(list: News[]) {
+  const head = "📰 <b>Soʻnggi yangiliklar</b>";
+  if (!list.length) {
+    return `${head}\n\nHali yangilik yoʻq. Lentalar 5 daqiqada bir tekshiriladi — yangisi chiqishi bilan shu yerga keladi.`;
+  }
+  const lines = list.map(
+    (n) =>
+      `${HEADS[n.kind]}<a href="${escapeHtml(n.link)}">${escapeHtml(n.title)}</a> · ${formatDay(n.publishedAt)} ${formatTime(n.publishedAt)}`,
+  );
+  return [head, "", lines.join("\n\n")].join("\n");
+}
+
 /** Rejalashtiruvchi har daqiqada chaqiradi: 5 daqiqada bir lentalarni tekshiradi, yangilarini yuboradi. */
 export async function runNews(): Promise<number> {
   await ensureSchema();
@@ -201,6 +225,7 @@ export async function runNews(): Promise<number> {
 
   const pending = await db.select().from(news).where(eq(news.sent, false)).orderBy(asc(news.publishedAt)).limit(30);
   if (!pending.length) return 0;
+  console.log(`📰 Yangiliklar: ${pending.length} ta yangi — yuborilmoqda`);
   const owner = ownerTelegramId();
   const list = await db
     .select()
