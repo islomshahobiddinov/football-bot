@@ -58,6 +58,7 @@ export type SettingsPatch = Partial<
     | "blocked"
     | "csTiers"
     | "csFavorites"
+    | "csNotifyMaps"
   >
 >;
 

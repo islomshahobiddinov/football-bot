@@ -190,6 +190,12 @@ export default function SettingsPage() {
                 onChange={(v) => toggleTier(tier, v)}
               />
             ))}
+            <Row
+              title="🗺 Har bir xarita natijasi"
+              hint="BO3/BO5 o'yinlarda xarita tugashi bilan hisob"
+              checked={s.csNotifyMaps}
+              onChange={(v) => update({ csNotifyMaps: v })}
+            />
           </ul>
         </Card>
         {!me.csReady && (

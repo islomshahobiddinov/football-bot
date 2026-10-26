@@ -33,6 +33,8 @@ export const users = sqliteTable("users", {
   // CS2: kuzatiladigan turnir darajalari (bo'sh — CS2 o'chirilgan) va sevimli jamoalar (PandaScore id).
   csTiers: text("cs_tiers", { mode: "json" }).$type<CsTier[]>().notNull().default(sql`'["s","a"]'`),
   csFavorites: text("cs_favorites", { mode: "json" }).$type<number[]>().notNull().default(sql`'[]'`),
+  // CS2: har bir xarita tugaganda natija.
+  csNotifyMaps: integer("cs_notify_maps", { mode: "boolean" }).notNull().default(true),
   // Botni bloklagan — xabar yuborilmaydi (/start bosilsa qayta yoqiladi).
   blocked: integer("blocked", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
@@ -134,6 +136,8 @@ export const csMatches = sqliteTable(
     soonSent: integer("soon_sent", { mode: "boolean" }).notNull().default(false),
     startSent: integer("start_sent", { mode: "boolean" }).notNull().default(false),
     endSent: integer("end_sent", { mode: "boolean" }).notNull().default(false),
+    // Natijasi yuborilgan (yoki o'tkazib yuborilgan) tugagan xaritalar soni.
+    mapsSent: integer("maps_sent").notNull().default(0),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),

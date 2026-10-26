@@ -1,6 +1,13 @@
 import { and, eq, gte, lte, or } from "drizzle-orm";
 import { appButton, sendNotification, type InlineKeyboard } from "./bot";
-import { csMatchEndText, csNotificationText, type CsNotifyKind } from "./cs-messages";
+import {
+  csMapEndText,
+  csMatchEndText,
+  csNotificationText,
+  decidesMatch,
+  finishedMaps,
+  type CsNotifyKind,
+} from "./cs-messages";
 import { csMatches, db, ensureSchema, users, type CsMatch, type User } from "./db";
 import { CS_OFF_STATUSES, csIsFinished, csIsLive, csIsUpcoming } from "./format";
 import { ownerTelegramId } from "./users";
@@ -59,6 +66,31 @@ function wants(user: User, kind: CsNotifyKind, m: CsMatch) {
   return [m.team1Id, m.team2Id].some((id) => id !== null && user.csFavorites.includes(id));
 }
 
+function wantsMaps(user: User, m: CsMatch) {
+  if (!user.csNotifyMaps || !user.csTiers.includes(m.tier)) return false;
+  if (!user.onlyFavorites) return true;
+  return [m.team1Id, m.team2Id].some((id) => id !== null && user.csFavorites.includes(id));
+}
+
+/**
+ * Jonli o'yinda yangi tugagan xaritalar (har biri bir marta). O'yinni hal qilgan xarita va
+ * tugagan o'yinlar xaritalari yuborilmaydi — ular "O'yin tugadi" xabarida keladi.
+ */
+async function dueMaps(m: CsMatch): Promise<{ m: CsMatch; position: number }[]> {
+  const done = finishedMaps(m);
+  if (done.length <= m.mapsSent) return [];
+  const [row] = await db
+    .update(csMatches)
+    .set({ mapsSent: done.length })
+    .where(and(eq(csMatches.id, m.id), eq(csMatches.mapsSent, m.mapsSent)))
+    .returning({ id: csMatches.id });
+  if (!row || !csIsLive(m.status) || m.bestOf < 2) return [];
+  return done
+    .slice(m.mapsSent)
+    .filter((g) => !decidesMatch(m, g.position))
+    .map((g) => ({ m, position: g.position }));
+}
+
 /** Rejalashtiruvchi har daqiqada chaqiradi. Yuborilgan xabarlar sonini qaytaradi. */
 export async function runCsNotifications(): Promise<number> {
   await ensureSchema();
@@ -75,12 +107,14 @@ export async function runCsNotifications(): Promise<number> {
     );
 
   const toSend: Record<CsNotifyKind, CsMatch[]> = { soon: [], start: [], end: [] };
+  const maps: { m: CsMatch; position: number }[] = [];
   for (const m of candidates) {
     for (const event of dueEvents(m, now)) {
       if ((await claim(m, event.kind)) && event.send) toSend[event.kind].push(m);
     }
+    maps.push(...(await dueMaps(m)));
   }
-  if (!toSend.soon.length && !toSend.start.length && !toSend.end.length) return 0;
+  if (!toSend.soon.length && !toSend.start.length && !toSend.end.length && !maps.length) return 0;
 
   // Xabarlar faqat bot egasiga (OWNER_TELEGRAM_ID) ketadi.
   const owner = ownerTelegramId();
@@ -94,6 +128,7 @@ export async function runCsNotifications(): Promise<number> {
   let sent = 0;
   for (const user of list) {
     const texts: string[] = [];
+    for (const { m, position } of maps) if (wantsMaps(user, m)) texts.push(csMapEndText(m, position, user));
     // Har bir tugagan o'yin xaritalar bilan alohida xabarda.
     for (const m of toSend.end) if (wants(user, "end", m)) texts.push(csMatchEndText(m, user));
     for (const kind of ["start", "soon"] as const) {

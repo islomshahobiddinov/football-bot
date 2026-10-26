@@ -83,5 +83,6 @@ export function settingsOf(user: User) {
     onlyFavorites: user.onlyFavorites,
     csTiers: user.csTiers,
     csFavorites: user.csFavorites,
+    csNotifyMaps: user.csNotifyMaps,
   };
 }

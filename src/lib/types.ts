@@ -11,6 +11,8 @@ export type Settings = {
   /** CS2: kuzatiladigan turnir darajalari (bo'sh — o'chirilgan). */
   csTiers: CsTier[];
   csFavorites: number[];
+  /** CS2: har bir xarita tugaganda natija. */
+  csNotifyMaps: boolean;
 };
 
 export type Me = {

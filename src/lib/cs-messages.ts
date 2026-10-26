@@ -104,12 +104,56 @@ export function csMatchEndText(m: CsMatch, user: User): string {
     "🏁 <b>CS2 · O'yin tugadi</b>",
     csEventLabel(m) + (m.stage ? ` · ${escapeHtml(m.stage)}` : ""),
     "",
-    `${t1} ${score(m)} ${t2} · ${bestOfLabel(m.bestOf)}`,
+    // Xaritalar bo'lsa hisob ulardan (API'dagi umumiy hisob kechikishi mumkin), texnik g'alabada — API'dan.
+    `${t1} ${finishedMaps(m).length ? `<b>${scoreAfter(m, Infinity).join(":")}</b>` : score(m)} ${t2} · ${bestOfLabel(m.bestOf)}`,
   ];
   const maps = mapLines(m);
   if (maps.length) lines.push("", ...maps);
   if (winner) lines.push("", `🏆 G'olib: <b>${escapeHtml(winner)}</b>`);
   return lines.join("\n");
+}
+
+/** G'olibi aniq tugagan xaritalar, tartib bo'yicha. */
+export function finishedMaps(m: Pick<CsMatch, "games">) {
+  return m.games
+    .filter((g) => g.status === "finished" && g.winnerId !== null)
+    .sort((a, b) => a.position - b.position);
+}
+
+/** Shu xaritadan keyingi hisob (o'yinlar ro'yxatidagi hisob kechikishi mumkin). */
+function scoreAfter(m: CsMatch, position: number): [number, number] {
+  const done = finishedMaps(m).filter((g) => g.position <= position);
+  return [done.filter((g) => g.winnerId === m.team1Id).length, done.filter((g) => g.winnerId === m.team2Id).length];
+}
+
+/** Bu xarita bilan o'yin hal bo'ldimi — unda natija "O'yin tugadi" xabarida keladi. */
+export function decidesMatch(m: CsMatch, position: number) {
+  const need = Math.ceil(m.bestOf / 2);
+  return scoreAfter(m, position).some((s) => s >= need);
+}
+
+/** "Xarita tugadi" xabari: kim yutdi, umumiy hisob va o'yin qanday davom etadi. */
+export function csMapEndText(m: CsMatch, position: number, user: User): string {
+  const game = m.games.find((g) => g.position === position);
+  const [t1, t2] = teams(m, user.csFavorites);
+  const [s1, s2] = scoreAfter(m, position);
+  const winner = game?.winnerId === m.team1Id ? m.team1Name : m.team2Name;
+  const need = Math.ceil(m.bestOf / 2);
+  const next = position + 1;
+  let outlook: string;
+  if (s1 === need - 1 && s2 === need - 1) outlook = `🔥 Hal qiluvchi ${next}-xarita oldinda`;
+  else if (s1 === need - 1) outlook = `⏳ ${escapeHtml(m.team1Name)} g'alabaga bir xarita qoldi · keyingi: ${next}-xarita`;
+  else if (s2 === need - 1) outlook = `⏳ ${escapeHtml(m.team2Name)} g'alabaga bir xarita qoldi · keyingi: ${next}-xarita`;
+  else outlook = `▶️ Keyingi: ${next}-xarita`;
+  return [
+    `🗺 <b>CS2 · ${position}-xarita tugadi</b>${game?.map ? ` · ${escapeHtml(game.map)}` : ""}`,
+    csEventLabel(m) + (m.stage ? ` · ${escapeHtml(m.stage)}` : ""),
+    "",
+    `✅ <b>${escapeHtml(winner)}</b> ${position}-xaritani yutdi`,
+    `${t1} <b>${s1}:${s2}</b> ${t2} · ${bestOfLabel(m.bestOf)}`,
+    "",
+    outlook,
+  ].join("\n");
 }
 
 export function tournamentTitle(t: Pick<CsTournament, "event" | "name" | "tier">) {
