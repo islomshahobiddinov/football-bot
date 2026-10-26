@@ -63,8 +63,16 @@ export function csGroupedLines(
 
 export type CsNotifyKind = "soon" | "start" | "end";
 
-/** Bildirishnoma: bir vaqtda bir nechta o'yin bo'lsa, bitta xabarda. */
-export function csNotificationText(kind: Exclude<CsNotifyKind, "end">, list: CsMatch[], user: User): string {
+/**
+ * Bildirishnoma: bir vaqtda bir nechta o'yin bo'lsa, bitta xabarda.
+ * `firstMaps` — "boshlandi" xabarida 1-xarita nomi (o'yin id → nom, bo3.gg'dan).
+ */
+export function csNotificationText(
+  kind: Exclude<CsNotifyKind, "end">,
+  list: CsMatch[],
+  user: User,
+  firstMaps?: Map<number, string>,
+): string {
   const many = list.length > 1;
   let head: string;
   if (kind === "start") head = many ? "🟢 <b>CS2 · O'yinlar boshlandi</b>" : "🟢 <b>CS2 · O'yin boshlandi</b>";
@@ -78,8 +86,9 @@ export function csNotificationText(kind: Exclude<CsNotifyKind, "end">, list: CsM
   const body = csGroupedLines(list, user.csFavorites, (m) => {
     const [t1, t2] = teams(m, user.csFavorites);
     const stage = m.stage ? ` · ${escapeHtml(m.stage)}` : "";
+    const map = firstMaps?.get(m.id);
     return kind === "start"
-      ? `🎮 ${t1} – ${t2} · ${bestOfLabel(m.bestOf)}${stage}`
+      ? `🎮 ${t1} – ${t2} · ${bestOfLabel(m.bestOf)}${stage}${map ? `\n     🗺 1-xarita: ${escapeHtml(map)}` : ""}`
       : `🕒 ${formatTime(m.kickoff)}  ${t1} – ${t2} · ${bestOfLabel(m.bestOf)}${stage}`;
   });
   const streams = list.filter((m) => m.stream).slice(0, 3);
@@ -172,6 +181,27 @@ export function csMapEndText(m: CsMatch, position: number, user: User, info?: Ma
     "",
     outlook,
   ].join("\n");
+}
+
+/** "Xarita boshlandi" xabari (2-xaritadan): nomi, joriy hisob, vaziyat va translyatsiya. */
+export function csMapStartText(m: CsMatch, position: number, user: User, info?: Map<number, MapInfo>): string {
+  const [t1, t2] = teams(m, user.csFavorites);
+  const [s1, s2] = scoreAfter(m, position - 1);
+  const map = mapName(m, position, info);
+  const need = Math.ceil(m.bestOf / 2);
+  let outlook = "";
+  if (s1 === need - 1 && s2 === need - 1) outlook = "🔥 Hal qiluvchi xarita!";
+  else if (s1 === need - 1) outlook = `⏳ ${escapeHtml(m.team1Name)} gʻalabaga bir xarita qoldi`;
+  else if (s2 === need - 1) outlook = `⏳ ${escapeHtml(m.team2Name)} gʻalabaga bir xarita qoldi`;
+  const lines = [
+    `▶️ <b>CS2 · ${position}-xarita boshlandi</b>${map ? ` · ${escapeHtml(map)}` : ""}`,
+    csEventLabel(m) + (m.stage ? ` · ${escapeHtml(m.stage)}` : ""),
+    "",
+    `${t1} <b>${s1}:${s2}</b> ${t2} · ${bestOfLabel(m.bestOf)}`,
+  ];
+  if (outlook) lines.push("", outlook);
+  if (m.stream) lines.push("", `📺 <a href="${escapeHtml(m.stream)}">Translyatsiya</a>`);
+  return lines.join("\n");
 }
 
 export function tournamentTitle(t: Pick<CsTournament, "event" | "name" | "tier">) {

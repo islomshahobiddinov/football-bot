@@ -108,7 +108,7 @@ async function saveMatches(list: PsMatch[]) {
     const old = kickoffs.get(id);
     const moved =
       values.status === "not_started" && old !== undefined && Math.abs(old - values.kickoff.getTime()) > HOUR;
-    const reset = moved ? { soonSent: false, startSent: false, endSent: false, mapsSent: 0 } : {};
+    const reset = moved ? { soonSent: false, startSent: false, endSent: false, mapsSent: 0, mapsStarted: 0 } : {};
     return db
       .insert(csMatches)
       .values({ id, ...set })
@@ -238,7 +238,7 @@ export async function csTeamsByIds(ids: number[]) {
 
 // ---- Mini App uchun ko'rinish ---------------------------------------------------
 
-type MatchFields = Omit<CsMatch, "soonSent" | "startSent" | "endSent" | "mapsSent" | "updatedAt" | "tier"> & { tier: CsTier | null };
+type MatchFields = Omit<CsMatch, "soonSent" | "startSent" | "endSent" | "mapsSent" | "mapsStarted" | "updatedAt" | "tier"> & { tier: CsTier | null };
 
 // Sanalar Date ko'rinishida qaytadi — javobda (JSON) satrga aylanadi, lib/types.ts'dagi turlarga mos.
 function matchDto(m: MatchFields, teams: Map<number, CsTeam>) {

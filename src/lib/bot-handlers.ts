@@ -317,7 +317,7 @@ function csSettingsView(user: User): View {
     "",
     ...CS_TIERS.map((t) => `<b>${CS_TIER_INFO[t].name}</b> — ${CS_TIER_INFO[t].hint}`),
     "",
-    "Xabar turlari (1 soat oldin, boshlanganda, tugaganda) futbol bilan umumiy — /settings. 🗺 — har bir xarita tugaganda hisob (BO3/BO5).",
+    "Xabar turlari (1 soat oldin, boshlanganda, tugaganda) futbol bilan umumiy — /settings. BO3/BO5 o'yinlarda: ▶️ — xarita boshlanganda, 🗺 — xarita tugaganda hisob.",
   ];
   if (user.csFavorites.length) {
     lines.push("", `⭐ Sevimli CS2 jamoalari: ${user.csFavorites.length} ta (ilovada jamoa sahifasidan qo'shiladi)`);
@@ -331,6 +331,7 @@ function csSettingsView(user: User): View {
           callback_data: `ctr:${t}`,
         },
       ]),
+      [{ text: `${user.csNotifyMapStart ? "✅" : "⬜️"} ▶️ Xarita boshlanganda`, callback_data: "cts" }],
       [{ text: `${user.csNotifyMaps ? "✅" : "⬜️"} 🗺 Har bir xarita natijasi`, callback_data: "ctm" }],
       [
         { text: "📅 CS2 o'yinlari", callback_data: "csd:0" },
@@ -661,6 +662,9 @@ async function onCallback(query: NonNullable<Update["callback_query"]>) {
     case "ctm":
       user = await updateUser(user, { csNotifyMaps: !user.csNotifyMaps });
       return edit(csSettingsView(user), user.csNotifyMaps ? "Yoqildi" : "O'chirildi");
+    case "cts":
+      user = await updateUser(user, { csNotifyMapStart: !user.csNotifyMapStart });
+      return edit(csSettingsView(user), user.csNotifyMapStart ? "Yoqildi" : "O'chirildi");
     case "ctr": {
       if (!isCsTier(arg)) break;
       user = await updateUser(user, { csTiers: toggleCsTier(user.csTiers, arg) });

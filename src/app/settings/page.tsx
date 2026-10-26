@@ -191,6 +191,12 @@ export default function SettingsPage() {
               />
             ))}
             <Row
+              title="▶️ Xarita boshlanganda"
+              hint="2-xaritadan: nomi, hisob va vaziyat (1-xarita — oʻyin boshlanganda)"
+              checked={s.csNotifyMapStart}
+              onChange={(v) => update({ csNotifyMapStart: v })}
+            />
+            <Row
               title="🗺 Har bir xarita natijasi"
               hint="BO3/BO5 o'yinlarda xarita tugashi bilan hisob"
               checked={s.csNotifyMaps}

@@ -35,6 +35,8 @@ export const users = sqliteTable("users", {
   csFavorites: text("cs_favorites", { mode: "json" }).$type<number[]>().notNull().default(sql`'[]'`),
   // CS2: har bir xarita tugaganda natija.
   csNotifyMaps: integer("cs_notify_maps", { mode: "boolean" }).notNull().default(true),
+  // CS2: xarita boshlanganda (2-xaritadan; 1-xarita — "O'yin boshlandi" xabarida).
+  csNotifyMapStart: integer("cs_notify_map_start", { mode: "boolean" }).notNull().default(true),
   // Yangiliklar: futbol (sports.uz), CS2 (dust2.us, tarjima), shaxmat (sports.uz, chess.com).
   newsFootball: integer("news_football", { mode: "boolean" }).notNull().default(true),
   newsCs: integer("news_cs", { mode: "boolean" }).notNull().default(true),
@@ -145,6 +147,8 @@ export const csMatches = sqliteTable(
     endSent: integer("end_sent", { mode: "boolean" }).notNull().default(false),
     // Natijasi yuborilgan (yoki o'tkazib yuborilgan) tugagan xaritalar soni.
     mapsSent: integer("maps_sent").notNull().default(0),
+    // Boshlanishi qayd etilgan eng katta xarita raqami.
+    mapsStarted: integer("maps_started").notNull().default(0),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),

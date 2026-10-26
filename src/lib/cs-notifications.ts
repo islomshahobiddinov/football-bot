@@ -3,6 +3,7 @@ import { appButton, editMessage, sendTrackedNotification, type InlineKeyboard } 
 import { csMapInfo, mapNamesEnabled, type MapInfo } from "./cs-maps";
 import {
   csMapEndText,
+  csMapStartText,
   csMatchEndText,
   csNotificationText,
   decidesMatch,
@@ -67,8 +68,10 @@ function wants(user: User, kind: CsNotifyKind, m: CsMatch) {
   return [m.team1Id, m.team2Id].some((id) => id !== null && user.csFavorites.includes(id));
 }
 
-function wantsMaps(user: User, m: CsMatch) {
-  if (!user.csNotifyMaps || !user.csTiers.includes(m.tier)) return false;
+/** Xarita xabarlari: natija (`csNotifyMaps`) yoki boshlanishi (`csNotifyMapStart`). */
+function wantsMaps(user: User, m: CsMatch, kind: "end" | "start" = "end") {
+  const enabled = kind === "end" ? user.csNotifyMaps : user.csNotifyMapStart;
+  if (!enabled || !user.csTiers.includes(m.tier)) return false;
   if (!user.onlyFavorites) return true;
   return [m.team1Id, m.team2Id].some((id) => id !== null && user.csFavorites.includes(id));
 }
@@ -92,6 +95,21 @@ async function dueMaps(m: CsMatch): Promise<{ m: CsMatch; position: number }[]> 
     .map((g) => ({ m, position: g.position }));
 }
 
+/**
+ * Jonli o'yinda yangi boshlangan xarita (bir marta). 1-xarita alohida yuborilmaydi — u
+ * "O'yin boshlandi" xabarida; kechikib bilingan (allaqachon tugagan) xaritalar ham.
+ */
+async function dueMapStart(m: CsMatch): Promise<number | null> {
+  const current = Math.max(0, ...m.games.filter((g) => g.status === "running").map((g) => g.position));
+  if (current <= m.mapsStarted) return null;
+  const [row] = await db
+    .update(csMatches)
+    .set({ mapsStarted: current })
+    .where(and(eq(csMatches.id, m.id), eq(csMatches.mapsStarted, m.mapsStarted)))
+    .returning({ id: csMatches.id });
+  return row && csIsLive(m.status) && current >= 2 ? current : null;
+}
+
 /** Rejalashtiruvchi har daqiqada chaqiradi. Yuborilgan xabarlar sonini qaytaradi. */
 export async function runCsNotifications(): Promise<number> {
   await ensureSchema();
@@ -109,11 +127,14 @@ export async function runCsNotifications(): Promise<number> {
 
   const toSend: Record<CsNotifyKind, CsMatch[]> = { soon: [], start: [], end: [] };
   const maps: { m: CsMatch; position: number }[] = [];
+  const mapStarts: { m: CsMatch; position: number }[] = [];
   for (const m of candidates) {
     for (const event of dueEvents(m, now)) {
       if ((await claim(m, event.kind)) && event.send) toSend[event.kind].push(m);
     }
     maps.push(...(await dueMaps(m)));
+    const started = await dueMapStart(m);
+    if (started) mapStarts.push({ m, position: started });
   }
   const app = appButton("📱 CS2 o'yinlari", "/cs2");
   const keyboard: InlineKeyboard | undefined = app ? [[app]] : undefined;
@@ -124,7 +145,9 @@ export async function runCsNotifications(): Promise<number> {
     return infos.get(m.id)!;
   };
   await completePendingEdits(mapInfo, keyboard);
-  if (!toSend.soon.length && !toSend.start.length && !toSend.end.length && !maps.length) return 0;
+  if (!toSend.soon.length && !toSend.start.length && !toSend.end.length && !maps.length && !mapStarts.length) {
+    return 0;
+  }
 
   // Xabarlar faqat bot egasiga (OWNER_TELEGRAM_ID) ketadi.
   const owner = ownerTelegramId();
@@ -145,6 +168,9 @@ export async function runCsNotifications(): Promise<number> {
         edit: roundsMissing(m, info, position) ? { m, position } : undefined,
       });
     }
+    for (const { m, position } of mapStarts) {
+      if (wantsMaps(user, m, "start")) items.push({ text: csMapStartText(m, position, user, await mapInfo(m)) });
+    }
     // Har bir tugagan o'yin xaritalar bilan alohida xabarda.
     for (const m of toSend.end) {
       if (!wants(user, "end", m)) continue;
@@ -156,7 +182,16 @@ export async function runCsNotifications(): Promise<number> {
     }
     for (const kind of ["start", "soon"] as const) {
       const games = toSend[kind].filter((m) => wants(user, kind, m));
-      if (games.length) items.push({ text: csNotificationText(kind, games, user) });
+      if (!games.length) continue;
+      // "Boshlandi" xabarida 1-xarita nomi (bo3.gg'da tanlangan bo'lsa).
+      const firstMaps = new Map<number, string>();
+      if (kind === "start") {
+        for (const m of games) {
+          const map = (await mapInfo(m)).get(1)?.map;
+          if (map) firstMaps.set(m.id, map);
+        }
+      }
+      items.push({ text: csNotificationText(kind, games, user, firstMaps) });
     }
 
     for (const { text, edit } of items) {

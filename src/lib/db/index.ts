@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
   cs_tiers TEXT NOT NULL DEFAULT '["s","a"]',
   cs_favorites TEXT NOT NULL DEFAULT '[]',
   cs_notify_maps INTEGER NOT NULL DEFAULT 1,
+  cs_notify_map_start INTEGER NOT NULL DEFAULT 1,
   news_football INTEGER NOT NULL DEFAULT 1,
   news_cs INTEGER NOT NULL DEFAULT 1,
   news_chess INTEGER NOT NULL DEFAULT 1,
@@ -93,6 +94,7 @@ CREATE TABLE IF NOT EXISTS cs_matches (
   start_sent INTEGER NOT NULL DEFAULT 0,
   end_sent INTEGER NOT NULL DEFAULT 0,
   maps_sent INTEGER NOT NULL DEFAULT 0,
+  maps_started INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
 CREATE INDEX IF NOT EXISTS cs_matches_kickoff ON cs_matches(kickoff);
@@ -171,9 +173,16 @@ async function migrate() {
       "ALTER TABLE users ADD COLUMN chess_uzb INTEGER NOT NULL DEFAULT 1",
     ]);
   }
+  if (!userColumns.rows.some((c) => c.name === "cs_notify_map_start")) {
+    await client.execute("ALTER TABLE users ADD COLUMN cs_notify_map_start INTEGER NOT NULL DEFAULT 1");
+  }
   const csColumns = await client.execute("PRAGMA table_info(cs_matches)");
   if (!csColumns.rows.some((c) => c.name === "maps_sent")) {
     await client.execute("ALTER TABLE cs_matches ADD COLUMN maps_sent INTEGER NOT NULL DEFAULT 0");
+  }
+  // Xarita boshlanishi xabari keyinroq qo'shildi.
+  if (!csColumns.rows.some((c) => c.name === "maps_started")) {
+    await client.execute("ALTER TABLE cs_matches ADD COLUMN maps_started INTEGER NOT NULL DEFAULT 0");
   }
   // Chempionlar ligasi keyinroq qo'shildi: avvalgi foydalanuvchilarga bir marta yoqiladi.
   const added = await client.execute("SELECT 1 FROM kv WHERE key = 'migration:CL'");
