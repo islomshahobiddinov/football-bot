@@ -86,5 +86,8 @@ export function settingsOf(user: User) {
     csNotifyMaps: user.csNotifyMaps,
     newsFootball: user.newsFootball,
     newsCs: user.newsCs,
+    newsChess: user.newsChess,
+    chessRounds: user.chessRounds,
+    chessUzb: user.chessUzb,
   };
 }

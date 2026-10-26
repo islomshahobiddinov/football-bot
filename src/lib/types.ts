@@ -16,6 +16,10 @@ export type Settings = {
   /** Yangiliklar: futbol (sports.uz) va CS2 (dust2.us, tarjima). */
   newsFootball: boolean;
   newsCs: boolean;
+  newsChess: boolean;
+  /** Shaxmat: tur natijalari va o'zbek shaxmatchilari partiyalari. */
+  chessRounds: boolean;
+  chessUzb: boolean;
 };
 
 export type Me = {

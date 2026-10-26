@@ -61,6 +61,9 @@ export type SettingsPatch = Partial<
     | "csNotifyMaps"
     | "newsFootball"
     | "newsCs"
+    | "newsChess"
+    | "chessRounds"
+    | "chessUzb"
   >
 >;
 

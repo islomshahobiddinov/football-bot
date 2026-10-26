@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, like } from "drizzle-orm";
 import { escapeHtml, sendNews } from "./bot";
 import { csTeams, db, ensureSchema, kv, news, users, type News, type User } from "./db";
 import { cyrillicToLatin } from "./translit";
@@ -11,11 +11,12 @@ const MAX_AGE_MS = 6 * 60 * MINUTE;
 
 type Kind = News["kind"];
 
-const FEEDS: { kind: Kind; url: string; source: string; category?: string }[] = [
-  // O'zbekcha (kirill) — lotinga o'giriladi; faqat futbol bo'limi.
-  { kind: "football", url: "https://sports.uz/rss", source: "sports.uz", category: "Футбол" },
-  // Inglizcha — Google Translate orqali o'zbekchaga.
-  { kind: "cs", url: "https://www.dust2.us/rss", source: "dust2.us" },
+// lang: "uz" — o'zbekcha kirill (lotinga o'giriladi), "en" — Google Translate orqali o'zbekchaga.
+const FEEDS: { kind: Kind; url: string; source: string; lang: "uz" | "en"; category?: string }[] = [
+  { kind: "football", url: "https://sports.uz/rss", source: "sports.uz", lang: "uz", category: "Футбол" },
+  { kind: "cs", url: "https://www.dust2.us/rss", source: "dust2.us", lang: "en" },
+  { kind: "chess", url: "https://sports.uz/rss", source: "sports.uz", lang: "uz", category: "Шахмат" },
+  { kind: "chess", url: "https://www.chess.com/rss/news", source: "chess.com", lang: "en" },
 ];
 
 type RssItem = { id: string; title: string; summary: string; link: string; publishedAt: Date; categories: string[] };
@@ -76,6 +77,11 @@ const KEEP = [
   "The MongolZ", "Falcons", "Heroic", "Astralis", "Complexity", "Aurora", "Imperial", "Legacy", "Wildcard",
   "Passion UA", "BetBoom", "Lynn Vision", "Rare Atom", "Monte", "GamerLegion", "Cloud9", "FlyQuest", "Virtus.pro",
   "paiN", "FURIA", "MIBR", "Fnatic", "fnatic", "ENCE", "SAW", "BIG", "NRG", "M80", "OG", "G2", "FaZe", "MOUZ", "NAVI",
+  // Shaxmatchilar ("Giri", "So", "Ding" kabi ismlar tarjima qilinib ketmasligi uchun).
+  "Abdusattorov", "Sindarov", "Yakubboev", "Vokhidov", "Vakhidov", "Nodirbek", "Javokhir", "Carlsen", "Gukesh",
+  "Praggnanandhaa", "Erigaisi", "Arjun", "Caruana", "Nakamura", "Firouzja", "Giri", "Anish Giri", "Wesley So",
+  "Ding Liren", "Nepomniachtchi", "Aronian", "Keymer", "Niemann", "Rapport", "Duda", "Mamedyarov", "Vachier-Lagrave",
+  "Hou Yifan", "Ju Wenjun", "Lei Tingjie", "Goryachkina", "Humpy", "Wei Yi", "Esipenko", "Tata Steel", "Grand Chess Tour",
 ];
 
 async function keepNames() {
@@ -121,20 +127,27 @@ async function translate(text: string, names: string[]): Promise<string | null> 
 
 // ---- Yangilash va yuborish -----------------------------------------------------
 
-async function syncFeed(feed: (typeof FEEDS)[number], names: () => Promise<string[]>) {
-  const items = parseRss(await fetchText(feed.url)).filter((i) => !feed.category || i.categories.includes(feed.category));
+async function syncFeed(
+  feed: (typeof FEEDS)[number],
+  names: () => Promise<string[]>,
+  xml: (url: string) => Promise<string>,
+) {
+  const items = parseRss(await xml(feed.url)).filter((i) => !feed.category || i.categories.includes(feed.category));
   if (!items.length) return;
   const known = new Set(
     (await db.select({ id: news.id }).from(news).where(inArray(news.id, items.map((i) => i.id)))).map((r) => r.id),
   );
   // Birinchi marta — lentadagi eski yangiliklar yuborilmaydi, faqat eslab qolinadi.
-  const first = !(await db.query.news.findFirst({ where: eq(news.kind, feed.kind) }));
+  const origin = new URL(feed.url).origin;
+  const first = !(await db.query.news.findFirst({
+    where: and(eq(news.kind, feed.kind), like(news.link, `${origin}%`)),
+  }));
   for (const item of items) {
     if (known.has(item.id)) continue;
     const old = first || Date.now() - item.publishedAt.getTime() > MAX_AGE_MS;
     let title = item.title;
     let summary: string | null = item.summary && item.summary !== item.title ? item.summary : null;
-    if (feed.kind === "football") {
+    if (feed.lang === "uz") {
       title = cyrillicToLatin(title);
       summary = summary && cyrillicToLatin(summary);
     } else if (!old) {
@@ -150,14 +163,18 @@ async function syncFeed(feed: (typeof FEEDS)[number], names: () => Promise<strin
   }
 }
 
+const HEADS: Record<Kind, string> = { football: "⚽️ ", cs: "🎮 CS2 · ", chess: "♟ Shaxmat · " };
+
 function newsText(n: News) {
-  const source = FEEDS.find((f) => f.kind === n.kind)!.source;
-  const head = n.kind === "football" ? `⚽️ <b>${escapeHtml(n.title)}</b>` : `🎮 <b>CS2 · ${escapeHtml(n.title)}</b>`;
-  const link = `<a href="${escapeHtml(n.link)}">${source}</a>${n.kind === "cs" ? " · inglizchadan tarjima" : ""}`;
+  const host = new URL(n.link).hostname.replace(/^www\./, "");
+  const feed = FEEDS.find((f) => f.kind === n.kind && f.source === host);
+  const head = `<b>${HEADS[n.kind]}${escapeHtml(n.title)}</b>`;
+  const link = `<a href="${escapeHtml(n.link)}">${host}</a>${feed?.lang === "en" ? " · inglizchadan tarjima" : ""}`;
   return [head, n.summary ? `\n${escapeHtml(n.summary)}` : "", `\n${link}`].filter(Boolean).join("\n");
 }
 
-const wantsNews = (user: User, n: News) => (n.kind === "football" ? user.newsFootball : user.newsCs);
+const wantsNews = (user: User, n: News) =>
+  n.kind === "football" ? user.newsFootball : n.kind === "cs" ? user.newsCs : user.newsChess;
 
 /** Rejalashtiruvchi har daqiqada chaqiradi: 5 daqiqada bir lentalarni tekshiradi, yangilarini yuboradi. */
 export async function runNews(): Promise<number> {
@@ -168,11 +185,17 @@ export async function runNews(): Promise<number> {
   await db.insert(kv).values({ key: "newsLastSync", value }).onConflictDoUpdate({ target: kv.key, set: { value } });
 
   let names: Promise<string[]> | null = null;
+  // Bir lenta (sports.uz) bir necha bo'lim uchun — bir marta yuklanadi.
+  const xml = new Map<string, Promise<string>>();
+  const load = (url: string) => {
+    if (!xml.has(url)) xml.set(url, fetchText(url));
+    return xml.get(url)!;
+  };
   for (const feed of FEEDS) {
     try {
-      await syncFeed(feed, () => (names ??= keepNames()));
+      await syncFeed(feed, () => (names ??= keepNames()), load);
     } catch (err) {
-      console.warn(`Yangiliklar (${feed.source}):`, err);
+      console.warn(`Yangiliklar (${feed.source}, ${feed.kind}):`, err);
     }
   }
 

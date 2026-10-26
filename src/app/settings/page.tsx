@@ -230,6 +230,27 @@ export default function SettingsPage() {
       </div>
 
       <div className="space-y-1.5">
+        <SectionTitle>♟ Shaxmat natijalari</SectionTitle>
+        <Card className="py-1">
+          <ul className="divide-y divide-line">
+            <Row
+              title="🏁 Tur natijalari"
+              hint="Elita turnirlarda tur tugashi bilan: natijalar va jadval"
+              checked={s.chessRounds}
+              onChange={(v) => update({ chessRounds: v })}
+            />
+            <Row
+              title="🇺🇿 Oʻzbek shaxmatchilari"
+              hint="Har bir partiyasi tugashi bilan"
+              checked={s.chessUzb}
+              onChange={(v) => update({ chessUzb: v })}
+            />
+          </ul>
+        </Card>
+        <p className="px-1 text-xs text-hint">Turnirlar va jadvallar — botda /chess.</p>
+      </div>
+
+      <div className="space-y-1.5">
         <SectionTitle>📰 Yangiliklar</SectionTitle>
         <Card className="py-1">
           <ul className="divide-y divide-line">
@@ -244,6 +265,12 @@ export default function SettingsPage() {
               hint="dust2.us — o'zbekchaga avtomatik tarjima"
               checked={s.newsCs}
               onChange={(v) => update({ newsCs: v })}
+            />
+            <Row
+              title="♟ Shaxmat"
+              hint="sports.uz va chess.com (tarjima)"
+              checked={s.newsChess}
+              onChange={(v) => update({ newsChess: v })}
             />
           </ul>
         </Card>

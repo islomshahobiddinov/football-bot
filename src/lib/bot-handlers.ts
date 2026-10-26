@@ -16,6 +16,8 @@ import {
   csTournament,
   csTournaments,
 } from "./cs";
+import { fetchRound, fetchStandings, fetchTour, trackedTours, upcomingTours } from "./chess";
+import { gameLine, roundLabel, roundStart, standingsBlock, tourDates } from "./chess-messages";
 import { csGroupedLines, csMatchLine, csStandingsBlock, tournamentTitle } from "./cs-messages";
 import {
   addDays,
@@ -337,6 +339,71 @@ function csSettingsView(user: User): View {
   };
 }
 
+// ---- Shaxmat ------------------------------------------------------------------
+
+async function chessListView(): Promise<View> {
+  const [active, upcoming] = await Promise.all([trackedTours(), upcomingTours()]);
+  const lines = ["♟ <b>Shaxmat turnirlari</b>", ""];
+  lines.push(
+    active.length
+      ? "Hozir davom etayotgan elita turnirlar va 🇺🇿 oʻzbek shaxmatchilari qatnashayotganlari. Jadval va natijalar uchun bosing."
+      : "Hozir kuzatilayotgan turnir yoʻq.",
+  );
+  if (upcoming.length) {
+    lines.push("", "🗓 <b>Tez orada:</b>");
+    lines.push(...upcoming.slice(0, 5).map((b) => `• ${escapeHtml(b.tour.name)}${tourDates(b.tour) ? ` · ${tourDates(b.tour)}` : ""}`));
+  }
+  return {
+    text: lines.join("\n"),
+    keyboard: [
+      ...active.slice(0, 12).map((b) => [
+        { text: `${b.uzb ? "🇺🇿 " : ""}${shorten(b.tour.name, 48)}`, callback_data: `chs:${b.tour.id}` },
+      ]),
+      [{ text: "🔄 Yangilash", callback_data: "chl" }],
+    ],
+  };
+}
+
+async function chessTourView(id: string): Promise<View> {
+  const back = [
+    [
+      { text: "⬅️ Turnirlar", callback_data: "chl" },
+      { text: "🔄", callback_data: `chs:${id}` },
+    ],
+  ];
+  const data = await fetchTour(id);
+  if (!data) return { text: "Turnirni yuklab boʻlmadi, keyinroq urinib koʻring.", keyboard: back };
+  const { tour, rounds } = data;
+  const info = [tour.info?.format, tour.info?.location, tourDates(tour)].filter(Boolean).map((s) => escapeHtml(s!));
+  const lines = [`♟ <b>${escapeHtml(tour.name)}</b>`];
+  if (info.length) lines.push(info.join(" · "));
+
+  const live = rounds.find((r) => r.ongoing);
+  const done = rounds.filter((r) => r.finished);
+  const next = rounds.find((r) => !r.finished && !r.ongoing);
+  lines.push(
+    `Turlar: ${done.length}/${rounds.length}` +
+      (live ? ` · 🔴 ${escapeHtml(roundLabel(live.name))} davom etmoqda` : "") +
+      (!live && next?.startsAt ? ` · keyingi: ${escapeHtml(roundLabel(next.name))}, ${roundStart(next)}` : ""),
+  );
+
+  const standings = await fetchStandings(id);
+  if (standings?.some((p) => p.played)) lines.push("", "📊 <b>Jadval</b>", standingsBlock(standings));
+
+  // Jonli tur bo'lsa — uning holati, aks holda oxirgi tugagan tur natijalari.
+  const shownRound = live ?? done.at(-1);
+  if (shownRound) {
+    const round = await fetchRound(shownRound.id);
+    if (round?.games.length) {
+      const games = round.games.filter((g, i) => i < 10 || g.players.some((p) => p.fed === "UZB"));
+      lines.push("", `${live ? "🔴" : "🏁"} <b>${escapeHtml(roundLabel(shownRound.name))}</b>`, ...games.map((g) => gameLine(g)));
+      if (round.games.length > games.length) lines.push(`… yana ${round.games.length - games.length} ta partiya`);
+    }
+  }
+  lines.push("", `<a href="${escapeHtml(tour.url)}">Lichess'da koʻrish</a>`);
+  return { text: lines.join("\n"), keyboard: back };
+}
+
 // ---- Sozlamalar ---------------------------------------------------------------
 
 function leaguesView(user: User, footer = ""): View {
@@ -374,6 +441,11 @@ function settingsView(user: User): View {
       [
         { text: `${mark(user.newsFootball)} 📰 Futbol yangiliklari`, callback_data: "ns:nf" },
         { text: `${mark(user.newsCs)} 📰 CS2 yangiliklari`, callback_data: "ns:nc" },
+      ],
+      [{ text: `${mark(user.newsChess)} ♟ Shaxmat yangiliklari`, callback_data: "ns:nh" }],
+      [
+        { text: `${mark(user.chessRounds)} ♟ Tur natijalari`, callback_data: "ns:cr" },
+        { text: `${mark(user.chessUzb)} 🇺🇿 Oʻzbeklar partiyalari`, callback_data: "ns:cu" },
       ],
       [
         { text: "⚽️ Chempionatlar", callback_data: "lgs" },
@@ -453,6 +525,7 @@ async function onMessage(message: Message) {
           "/results — so'nggi natijalar",
           "/table — turnir jadvali",
           "/cs — CS2: o'yinlar, jonli, natijalar, turnirlar",
+          "/chess — shaxmat turnirlari: jadval va natijalar",
           "/leagues — chempionatlarni tanlash",
           "/teams — sevimli jamoalar",
           "/settings — xabarlar sozlamalari",
@@ -487,11 +560,13 @@ async function onMessage(message: Message) {
     case "/cs":
     case "/cs2":
       return send(user, csDayView(user, 0));
+    case "/chess":
+      return send(user, chessListView());
   }
 
   await sendMessage(
     user.telegramId,
-    "Buyruqlar: /today, /tomorrow, /live, /results, /table, /cs, /leagues, /teams, /settings",
+    "Buyruqlar: /today, /tomorrow, /live, /results, /table, /cs, /chess, /leagues, /teams, /settings",
     withApp(),
   );
 }
@@ -546,6 +621,9 @@ async function onCallback(query: NonNullable<Update["callback_query"]>) {
           fav: "onlyFavorites",
           nf: "newsFootball",
           nc: "newsCs",
+          nh: "newsChess",
+          cr: "chessRounds",
+          cu: "chessUzb",
         } as const
       )[arg as "soon"];
       if (!field) break;
@@ -569,6 +647,11 @@ async function onCallback(query: NonNullable<Update["callback_query"]>) {
       if (!Number.isInteger(id) || id <= 0) break;
       return edit(csTournamentView(user, id));
     }
+    case "chl":
+      return edit(chessListView());
+    case "chs":
+      if (!arg || !/^[\w-]{1,20}$/.test(arg)) break;
+      return edit(chessTourView(arg));
     case "cse":
       return edit(csSettingsView(user));
     case "ctm":

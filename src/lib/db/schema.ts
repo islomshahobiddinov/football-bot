@@ -35,9 +35,13 @@ export const users = sqliteTable("users", {
   csFavorites: text("cs_favorites", { mode: "json" }).$type<number[]>().notNull().default(sql`'[]'`),
   // CS2: har bir xarita tugaganda natija.
   csNotifyMaps: integer("cs_notify_maps", { mode: "boolean" }).notNull().default(true),
-  // Yangiliklar: futbol (sports.uz) va CS2 (dust2.us, tarjima).
+  // Yangiliklar: futbol (sports.uz), CS2 (dust2.us, tarjima), shaxmat (sports.uz, chess.com).
   newsFootball: integer("news_football", { mode: "boolean" }).notNull().default(true),
   newsCs: integer("news_cs", { mode: "boolean" }).notNull().default(true),
+  newsChess: integer("news_chess", { mode: "boolean" }).notNull().default(true),
+  // Shaxmat (Lichess): tur natijalari va o'zbek shaxmatchilari partiyalari.
+  chessRounds: integer("chess_rounds", { mode: "boolean" }).notNull().default(true),
+  chessUzb: integer("chess_uzb", { mode: "boolean" }).notNull().default(true),
   // Botni bloklagan — xabar yuborilmaydi (/start bosilsa qayta yoqiladi).
   blocked: integer("blocked", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
@@ -148,11 +152,18 @@ export const csMatches = sqliteTable(
   (t) => [index("cs_matches_kickoff").on(t.kickoff)],
 );
 
-// PandaScore javoblari keshi: turnirlar ro'yxati, turnir jadvali, jamoa statistikasi.
+// Tashqi API javoblari keshi (PandaScore — "tournaments", "team:…"; Lichess — "chess:…") va
+// kutilayotgan xabar tahrirlari ("edit:…").
 export const csCache = sqliteTable("cs_cache", {
   key: text("key").primaryKey(),
   data: text("data", { mode: "json" }).notNull(),
   fetchedAt: integer("fetched_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+// Bir marta bajariladigan voqealar (shaxmat: "round:…", "game:…", "live:…" — kuzatilgan jonli partiya).
+export const chessEvents = sqliteTable("chess_events", {
+  key: text("key").primaryKey(),
+  createdAt: createdAt(),
 });
 
 // ---- Yangiliklar (RSS) --------------------------------------------------------
@@ -162,7 +173,7 @@ export const news = sqliteTable(
   {
     // RSS guid (bo'lmasa — havola).
     id: text("id").primaryKey(),
-    kind: text("kind").$type<"football" | "cs">().notNull(),
+    kind: text("kind").$type<"football" | "cs" | "chess">().notNull(),
     // O'zbekcha (lotin) sarlavha va qisqa mazmun.
     title: text("title").notNull(),
     summary: text("summary"),

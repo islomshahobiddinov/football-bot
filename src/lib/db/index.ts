@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS users (
   cs_notify_maps INTEGER NOT NULL DEFAULT 1,
   news_football INTEGER NOT NULL DEFAULT 1,
   news_cs INTEGER NOT NULL DEFAULT 1,
+  news_chess INTEGER NOT NULL DEFAULT 1,
+  chess_rounds INTEGER NOT NULL DEFAULT 1,
+  chess_uzb INTEGER NOT NULL DEFAULT 1,
   blocked INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
@@ -109,6 +112,10 @@ CREATE TABLE IF NOT EXISTS news (
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
 CREATE INDEX IF NOT EXISTS news_published ON news(published_at);
+CREATE TABLE IF NOT EXISTS chess_events (
+  key TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
+);
 `;
 
 function makeClient(): Client {
@@ -153,6 +160,15 @@ async function migrate() {
     await client.batch([
       "ALTER TABLE users ADD COLUMN news_football INTEGER NOT NULL DEFAULT 1",
       "ALTER TABLE users ADD COLUMN news_cs INTEGER NOT NULL DEFAULT 1",
+    ]);
+  }
+  if (!userColumns.rows.some((c) => c.name === "news_chess")) {
+    await client.execute("ALTER TABLE users ADD COLUMN news_chess INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!userColumns.rows.some((c) => c.name === "chess_rounds")) {
+    await client.batch([
+      "ALTER TABLE users ADD COLUMN chess_rounds INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE users ADD COLUMN chess_uzb INTEGER NOT NULL DEFAULT 1",
     ]);
   }
   const csColumns = await client.execute("PRAGMA table_info(cs_matches)");
