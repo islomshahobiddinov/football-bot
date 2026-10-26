@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS users (
   notify_start INTEGER NOT NULL DEFAULT 1,
   notify_end INTEGER NOT NULL DEFAULT 1,
   only_favorites INTEGER NOT NULL DEFAULT 0,
+  cs_tiers TEXT NOT NULL DEFAULT '["s","a"]',
+  cs_favorites TEXT NOT NULL DEFAULT '[]',
   blocked INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
@@ -53,6 +55,45 @@ CREATE TABLE IF NOT EXISTS kv (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS cs_teams (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  acronym TEXT,
+  logo TEXT,
+  location TEXT
+);
+CREATE TABLE IF NOT EXISTS cs_matches (
+  id INTEGER PRIMARY KEY,
+  tournament_id INTEGER NOT NULL,
+  event_name TEXT NOT NULL,
+  tournament_name TEXT NOT NULL,
+  tier TEXT NOT NULL,
+  stage TEXT,
+  best_of INTEGER NOT NULL,
+  kickoff INTEGER NOT NULL,
+  begin_at INTEGER,
+  end_at INTEGER,
+  status TEXT NOT NULL,
+  team1_id INTEGER,
+  team2_id INTEGER,
+  team1_name TEXT NOT NULL,
+  team2_name TEXT NOT NULL,
+  score1 INTEGER,
+  score2 INTEGER,
+  winner_id INTEGER,
+  games TEXT NOT NULL DEFAULT '[]',
+  stream TEXT,
+  soon_sent INTEGER NOT NULL DEFAULT 0,
+  start_sent INTEGER NOT NULL DEFAULT 0,
+  end_sent INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
+);
+CREATE INDEX IF NOT EXISTS cs_matches_kickoff ON cs_matches(kickoff);
+CREATE TABLE IF NOT EXISTS cs_cache (
+  key TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
+  fetched_at INTEGER NOT NULL
+);
 `;
 
 function makeClient(): Client {
@@ -79,6 +120,14 @@ async function migrate() {
   const columns = await client.execute("PRAGMA table_info(matches)");
   if (!columns.rows.some((c) => c.name === "lineup_sent")) {
     await client.execute("ALTER TABLE matches ADD COLUMN lineup_sent INTEGER NOT NULL DEFAULT 0");
+  }
+  // CS2 keyinroq qo'shildi: eski bazalarga sozlama ustunlari qo'shiladi.
+  const userColumns = await client.execute("PRAGMA table_info(users)");
+  if (!userColumns.rows.some((c) => c.name === "cs_tiers")) {
+    await client.batch([
+      `ALTER TABLE users ADD COLUMN cs_tiers TEXT NOT NULL DEFAULT '["s","a"]'`,
+      "ALTER TABLE users ADD COLUMN cs_favorites TEXT NOT NULL DEFAULT '[]'",
+    ]);
   }
   // Chempionlar ligasi keyinroq qo'shildi: avvalgi foydalanuvchilarga bir marta yoqiladi.
   const added = await client.execute("SELECT 1 FROM kv WHERE key = 'migration:CL'");

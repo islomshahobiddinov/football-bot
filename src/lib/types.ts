@@ -1,5 +1,5 @@
 // API javoblari uchun turlar (JSON'da sanalar satr ko'rinishida keladi).
-import type { LeagueCode } from "./format";
+import type { CsTier, LeagueCode } from "./format";
 
 export type Settings = {
   leagues: LeagueCode[];
@@ -8,6 +8,9 @@ export type Settings = {
   notifyStart: boolean;
   notifyEnd: boolean;
   onlyFavorites: boolean;
+  /** CS2: kuzatiladigan turnir darajalari (bo'sh — o'chirilgan). */
+  csTiers: CsTier[];
+  csFavorites: number[];
 };
 
 export type Me = {
@@ -16,6 +19,8 @@ export type Me = {
   botReady: boolean;
   /** football-data.org kaliti sozlanganmi. */
   dataReady: boolean;
+  /** PandaScore (CS2) kaliti sozlanganmi. */
+  csReady: boolean;
   settings: Settings;
 };
 
@@ -51,3 +56,79 @@ export type StandingRow = {
 };
 
 export type Team = { id: number; name: string; shortName: string; crest: string | null; league: LeagueCode | null };
+
+// ---- CS2 ----------------------------------------------------------------------
+
+export type CsTeamRef = { id: number | null; name: string; acronym: string | null; logo: string | null };
+
+export type CsGame = { position: number; status: string; winnerId: number | null; map: string | null };
+
+export type CsMatch = {
+  id: number;
+  tournamentId: number;
+  /** "IEM Cologne 2026". */
+  event: string;
+  /** Turnir bosqichi: "Playoffs", "Group A". */
+  tournament: string;
+  tier: CsTier | null;
+  /** "Grand final", "Upper bracket semifinal 1". */
+  stage: string | null;
+  bestOf: number;
+  kickoff: string;
+  status: string;
+  team1: CsTeamRef;
+  team2: CsTeamRef;
+  /** Yutilgan xaritalar. */
+  score1: number | null;
+  score2: number | null;
+  winnerId: number | null;
+  games: CsGame[];
+  stream: string | null;
+};
+
+export type CsTournament = {
+  id: number;
+  name: string;
+  event: string;
+  tier: CsTier | null;
+  beginAt: string | null;
+  endAt: string | null;
+  prizepool: string | null;
+  region: string | null;
+  winnerId: number | null;
+  logo: string | null;
+};
+
+export type CsStandingRow = {
+  rank: number;
+  team: CsTeamRef;
+  /** Pley-off jadvalida g'alaba/mag'lubiyat soni bo'lmaydi. */
+  wins: number | null;
+  losses: number | null;
+  mapWins: number | null;
+  mapLosses: number | null;
+};
+
+export type CsTournamentDetails = {
+  tournament: CsTournament;
+  standings: CsStandingRow[];
+  matches: CsMatch[];
+  fetchedAt: string;
+};
+
+export type CsTeamStats = {
+  team: CsTeamRef & { location: string | null };
+  played: number;
+  wins: number;
+  losses: number;
+  mapsWon: number;
+  mapsLost: number;
+  /** So'nggi 5 ta o'yin, yangisi birinchi. */
+  form: ("W" | "L")[];
+  streak: { win: boolean; count: number } | null;
+  /** Xaritalar bo'yicha (PandaScore xarita nomini bergan bo'lsa). */
+  maps: { name: string; played: number; won: number }[];
+  recent: CsMatch[];
+  upcoming: CsMatch[];
+  fetchedAt: string;
+};

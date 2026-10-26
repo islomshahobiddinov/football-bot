@@ -1,4 +1,4 @@
-# Football bot — top-5 chempionat va Chempionlar ligasi
+# Football bot — top-5 chempionat, Chempionlar ligasi va CS2
 
 Telegram bot + Mini App: Angliya, Ispaniya, Italiya, Germaniya va Fransiya chempionatlari hamda UEFA Chempionlar ligasi o'yinlari, natijalari va turnir jadvallari. Bot har bir o'yin haqida xabar yuboradi:
 
@@ -14,6 +14,7 @@ Bir vaqtda boshlanadigan o'yinlar bitta xabarga jamlanadi (masalan, Bundesligani
 - **Sozlamalar** — qaysi chempionatlarni kuzatish, qaysi xabarlar kelishi (1 soat oldin / boshlanganda / tugaganda), xabarlar faqat sevimli jamoalar uchun.
 - **Sevimli jamoalar** — ro'yxatlarda ⭐ bilan ajratiladi; botda `/teams`, ilovada jadvaldagi ⭐ orqali qo'shiladi.
 - **Mini App** — kunlar bo'yicha o'yinlar (jonli hisob har daqiqada yangilanadi), liga filtri, gerbli turnir jadvali, sozlamalar.
+- **CS2** — `/cs`: kunlar bo'yicha o'yinlar, 🔴 jonli, 🏁 so'nggi natijalar, 🏆 turnirlar (guruh jadvali yoki pley-off o'rinlari, natijalar, keyingi o'yinlar). Sozlamalarda qaysi darajadagi turnirlar (S/A/B-tier) kuzatilishi tanlanadi. Xabarlar futbol bilan bir xil (1 soat oldin / boshlanganda — translyatsiya havolasi bilan / tugaganda — xaritalar natijasi bilan). Mini App'dagi **CS2** bo'limida: o'yinlar, turnirlar, turnir sahifasi (jadval + o'yinlar), o'yin sahifasi (xaritalar, translyatsiya) va jamoa statistikasi (g'alabalar va xaritalar foizi, seriya, forma, xaritalar bo'yicha, so'nggi va kelgusi o'yinlar); jamoa sahifasida ⭐ — sevimli CS2 jamoasi.
 - **Faqat siz uchun** — bot bitta egaga bog'langan (`OWNER_TELEGRAM_ID`). Boshqalarga bot "🔒 Bu shaxsiy bot" deb javob beradi, Mini App esa 403 qaytaradi. Bo'sh qoldirilsa, botga birinchi `/start` bosgan odam egasi bo'ladi.
 
 ## Ma'lumot manbai
@@ -21,6 +22,8 @@ Bir vaqtda boshlanadigan o'yinlar bitta xabarga jamlanadi (masalan, Bundesligani
 [football-data.org](https://www.football-data.org) — bepul tarif top-5 chempionat va Chempionlar ligasini qamraydi (daqiqasiga 10 ta so'rov). Yevropa ligasi faqat pullik tarifda. [Ro'yxatdan o'ting](https://www.football-data.org/client/register), kalit emailga keladi → `FOOTBALL_DATA_TOKEN`.
 
 Tugagan o'yin tafsilotlari uchun — [API-Football](https://www.api-football.com) (ixtiyoriy, bepul tarif kuniga 100 ta so'rov) → `API_FOOTBALL_KEY`. O'yin u yerda boshlanish vaqti, hisob va jamoa nomlari bo'yicha topiladi (har tugagan o'yinga 1–2 ta so'rov; tarkiblar o'yindan 55 daqiqa oldindan har 10 daqiqada, topilguncha tekshiriladi; faqat sizga xabar ketadigan o'yinlar uchun). Topilmasa yoki limit tugasa, xabar oddiy hisob bilan ketadi.
+
+CS2 uchun — [PandaScore](https://pandascore.co) (bepul tarif: o'yinlar, turnirlar, jadvallar; soatiga 1000 ta so'rov). [Ro'yxatdan o'ting](https://app.pandascore.co/signup), kalit dashboard'da → `PANDASCORE_TOKEN`. Bo'lmasa, CS2 bo'limi bo'sh qoladi, futbol odatdagidek ishlaydi. Bazaga faqat S/A/B-tier turnirlar o'yinlari yoziladi; CS2 o'yinlari ko'pincha kechikkani uchun "boshlandi" xabari faqat API statusi bo'yicha ketadi. Jamoa statistikasi uning so'nggi 30 ta o'yinidan hisoblanadi (30 daqiqa kesh), turnir jadvali 10 daqiqa keshlanadi. Bepul tarif xarita bo'yicha raundlar hisobi va o'yinchilar statistikasini bermaydi — xaritalarda faqat g'olib ko'rsatiladi.
 
 Server so'rovlarni tejaydi:
 - har 30 daqiqada — 10 kunlik (2 kun oldin … 7 kun keyin) o'yinlar ro'yxati;

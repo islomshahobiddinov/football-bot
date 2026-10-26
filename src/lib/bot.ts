@@ -117,6 +117,7 @@ export const BOT_COMMANDS = [
   { command: "live", description: "Hozir ketayotgan o'yinlar" },
   { command: "results", description: "So'nggi natijalar" },
   { command: "table", description: "Turnir jadvali" },
+  { command: "cs", description: "CS2: o'yinlar, natijalar, turnirlar" },
   { command: "leagues", description: "Qaysi chempionatlarni kuzatish" },
   { command: "teams", description: "Sevimli jamoalar" },
   { command: "settings", description: "Xabarlar sozlamalari" },

@@ -1,5 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { db, ensureSchema, LEAGUES, users, type League, type User } from "./db";
+import { CS_TIERS, type CsTier } from "./format";
 
 export type TelegramProfile = {
   id: number;
@@ -46,7 +47,18 @@ export async function resolveOwner(profile: TelegramProfile): Promise<User | nul
 }
 
 export type SettingsPatch = Partial<
-  Pick<User, "leagues" | "favorites" | "notifySoon" | "notifyStart" | "notifyEnd" | "onlyFavorites" | "blocked">
+  Pick<
+    User,
+    | "leagues"
+    | "favorites"
+    | "notifySoon"
+    | "notifyStart"
+    | "notifyEnd"
+    | "onlyFavorites"
+    | "blocked"
+    | "csTiers"
+    | "csFavorites"
+  >
 >;
 
 export async function updateUser(user: User, patch: SettingsPatch): Promise<User> {
@@ -60,6 +72,14 @@ export function toggleLeague(list: readonly League[], league: League): League[] 
   if (set.has(league)) set.delete(league);
   else set.add(league);
   return LEAGUES.filter((l) => set.has(l));
+}
+
+/** CS2 turnir darajalarini standart tartibda saqlaydi. */
+export function toggleCsTier(list: readonly CsTier[], tier: CsTier): CsTier[] {
+  const set = new Set(list);
+  if (set.has(tier)) set.delete(tier);
+  else set.add(tier);
+  return CS_TIERS.filter((t) => set.has(t));
 }
 
 export function toggleFavorite(list: readonly number[], teamId: number): number[] {

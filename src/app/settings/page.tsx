@@ -7,8 +7,8 @@ import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
 import { Card, ErrorText, IconButton, PageHeader, SectionTitle } from "@/components/ui";
 import { useApi } from "@/lib/api-client";
-import { LEAGUE_CODES, leagueLabel } from "@/lib/format";
-import type { Settings, Team } from "@/lib/types";
+import { CS_TIER_INFO, CS_TIERS, LEAGUE_CODES, leagueLabel, type CsTier } from "@/lib/format";
+import type { CsTeamRef, Settings, Team } from "@/lib/types";
 
 function Switch({
   checked,
@@ -102,6 +102,42 @@ function FavoritesCard() {
   );
 }
 
+function CsFavoritesCard() {
+  const { me, toggleCsFavorite } = useMe();
+  const favorites = me.settings.csFavorites;
+  const { data } = useApi<{ teams: (CsTeamRef & { id: number })[] }>(`/api/cs2/favorites?v=${favorites.join(",")}`);
+  const teams = (data?.teams ?? []).filter((t) => favorites.includes(t.id));
+
+  return (
+    <div className="space-y-1.5">
+      <SectionTitle count={favorites.length}>⭐ Sevimli CS2 jamoalari</SectionTitle>
+      <Card className="py-1">
+        {teams.length ? (
+          <ul className="divide-y divide-line">
+            {teams.map((t) => (
+              <li key={t.id} className="flex items-center gap-2 py-1.5">
+                <Crest src={t.logo} />
+                <Link href={`/cs2/teams/${t.id}`} className="min-w-0 flex-1 truncate active:opacity-60">
+                  {t.name}
+                </Link>
+                <IconButton icon={X} label="Olib tashlash" onClick={() => toggleCsFavorite(t.id).catch(() => {})} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-3 text-sm text-hint">
+            Hali tanlanmagan. Jamoa sahifasida (
+            <Link href="/cs2" className="text-link">
+              CS2
+            </Link>{" "}
+            → o&apos;yin → jamoa) ⭐ ni bosing.
+          </p>
+        )}
+      </Card>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const { me, updateSettings } = useMe();
   const s = me.settings;
@@ -114,6 +150,10 @@ export default function SettingsPage() {
 
   function toggleLeague(code: (typeof LEAGUE_CODES)[number], on: boolean) {
     update({ leagues: LEAGUE_CODES.filter((l) => (l === code ? on : s.leagues.includes(l))) });
+  }
+
+  function toggleTier(tier: CsTier, on: boolean) {
+    update({ csTiers: CS_TIERS.filter((t) => (t === tier ? on : s.csTiers.includes(t))) });
   }
 
   return (
@@ -135,6 +175,26 @@ export default function SettingsPage() {
             ))}
           </ul>
         </Card>
+      </div>
+
+      <div className="space-y-1.5">
+        <SectionTitle>🎮 CS2 turnirlari</SectionTitle>
+        <Card className="py-1">
+          <ul className="divide-y divide-line">
+            {CS_TIERS.map((tier) => (
+              <Row
+                key={tier}
+                title={CS_TIER_INFO[tier].name}
+                hint={CS_TIER_INFO[tier].hint}
+                checked={s.csTiers.includes(tier)}
+                onChange={(v) => toggleTier(tier, v)}
+              />
+            ))}
+          </ul>
+        </Card>
+        {!me.csReady && (
+          <p className="px-1 text-sm text-danger">Serverda PANDASCORE_TOKEN sozlanmagan — CS2 ma&apos;lumotlari yuklanmaydi.</p>
+        )}
       </div>
 
       <div className="space-y-1.5">
@@ -164,6 +224,7 @@ export default function SettingsPage() {
       </div>
 
       <FavoritesCard />
+      <CsFavoritesCard />
 
       {!me.botReady && (
         <p className="px-1 text-sm text-danger">Serverda BOT_TOKEN sozlanmagan — bot xabarlari yuborilmaydi.</p>

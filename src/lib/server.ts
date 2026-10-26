@@ -81,5 +81,7 @@ export function settingsOf(user: User) {
     notifyStart: user.notifyStart,
     notifyEnd: user.notifyEnd,
     onlyFavorites: user.onlyFavorites,
+    csTiers: user.csTiers,
+    csFavorites: user.csFavorites,
   };
 }

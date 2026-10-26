@@ -8,7 +8,28 @@ import {
   sendMessage,
   type InlineKeyboard,
 } from "./bot";
-import { addDays, formatDate, formatDay, formatTime, LEAGUE_INFO, leagueLabel, shortDay, startOfDay } from "./format";
+import {
+  csLiveMatches,
+  csMatchesOfDay,
+  csNextMatches,
+  csRecentResults,
+  csTournament,
+  csTournaments,
+} from "./cs";
+import { csGroupedLines, csMatchLine, csStandingsBlock, tournamentTitle } from "./cs-messages";
+import {
+  addDays,
+  CS_TIER_INFO,
+  CS_TIERS,
+  formatDate,
+  formatDay,
+  formatTime,
+  isCsTier,
+  LEAGUE_INFO,
+  leagueLabel,
+  shortDay,
+  startOfDay,
+} from "./format";
 import {
   getStandings,
   liveMatches,
@@ -17,7 +38,15 @@ import {
   recentResults,
 } from "./matches";
 import { groupedLines, standingsText } from "./messages";
-import { isLeague, toggleFavorite, toggleLeague, resolveOwner, updateUser, type TelegramProfile } from "./users";
+import {
+  isLeague,
+  resolveOwner,
+  toggleCsTier,
+  toggleFavorite,
+  toggleLeague,
+  updateUser,
+  type TelegramProfile,
+} from "./users";
 
 // https://core.telegram.org/bots/api#update — faqat kerakli maydonlar.
 type Message = {
@@ -136,6 +165,177 @@ async function tableView(user: User, league: League): Promise<View> {
   return { text, keyboard: withApp(leagueButtons("tbl", league), "/table") };
 }
 
+// ---- CS2 ----------------------------------------------------------------------
+
+const NO_CS = "Siz hech qaysi CS2 turnir darajasini tanlamagansiz. ⚙️ Sozlamalar — pastdagi tugma.";
+
+/** CS2 bo'limlari orasida o'tish tugmalari. */
+function csTabs(): InlineKeyboard {
+  return [
+    [
+      { text: "📅 Bugun", callback_data: "csd:0" },
+      { text: "🔴 Jonli", callback_data: "csl" },
+      { text: "🏁 Natijalar", callback_data: "csr" },
+    ],
+    [
+      { text: "🏆 Turnirlar", callback_data: "cto" },
+      { text: "⚙️ Sozlamalar", callback_data: "cse" },
+    ],
+  ];
+}
+
+async function csDayView(user: User, offset: number): Promise<View> {
+  const day = addDays(startOfDay(), offset);
+  const list = await csMatchesOfDay(offset, user.csTiers);
+  const head = `🎮 <b>CS2 · ${formatDay(day)}${offset >= -1 && offset <= 1 ? `, ${formatDate(day)}` : ""}</b>`;
+  const body = !user.csTiers.length
+    ? NO_CS
+    : list.length
+      ? csGroupedLines(list, user.csFavorites).join("\n")
+      : "Bu kuni o'yin yo'q.";
+
+  const nav = [];
+  if (offset > MIN_DAY) {
+    nav.push({ text: `◀️ ${shortDay(addDays(day, -1))}`, callback_data: `csd:${offset - 1}` });
+  }
+  nav.push({ text: "🔄", callback_data: `csd:${offset}` });
+  if (offset < MAX_DAY) {
+    nav.push({ text: `${shortDay(addDays(day, 1))} ▶️`, callback_data: `csd:${offset + 1}` });
+  }
+  return { text: `${head}\n\n${body}`, keyboard: withApp([nav, ...csTabs()], "/cs2") };
+}
+
+async function csLiveView(user: User): Promise<View> {
+  const keyboard = withApp([[{ text: "🔄 Yangilash", callback_data: "csl" }], ...csTabs()], "/cs2");
+  if (!user.csTiers.length) return { text: NO_CS, keyboard };
+  const live = await csLiveMatches(user.csTiers);
+  if (live.length) {
+    return { text: `🔴 <b>CS2 · Jonli o'yinlar</b>\n\n${csGroupedLines(live, user.csFavorites).join("\n")}`, keyboard };
+  }
+  const next = await csNextMatches(user.csTiers, 5);
+  const lines = ["🎮 Hozir jonli CS2 o'yini yo'q."];
+  if (next.length) {
+    lines.push("", "<b>Yaqin o'yinlar:</b>");
+    lines.push(
+      ...next.map(
+        (m) =>
+          `${formatDay(m.kickoff)} ${formatTime(m.kickoff)} — ${escapeHtml(m.team1Name)} – ${escapeHtml(m.team2Name)} · ${escapeHtml(m.eventName)}`,
+      ),
+    );
+  }
+  return { text: lines.join("\n"), keyboard };
+}
+
+async function csResultsView(user: User): Promise<View> {
+  const keyboard = withApp([[{ text: "🔄 Yangilash", callback_data: "csr" }], ...csTabs()], "/cs2");
+  if (!user.csTiers.length) return { text: NO_CS, keyboard };
+  const list = await csRecentResults(user.csTiers, 48);
+  const body = list.length
+    ? csGroupedLines(list, user.csFavorites).join("\n")
+    : "So'nggi 2 kunda tugagan o'yin yo'q.";
+  return { text: `🏁 <b>CS2 · So'nggi natijalar</b> · 48 soat\n\n${body}`, keyboard };
+}
+
+const shorten = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+async function csTournamentsView(user: User): Promise<View> {
+  const data = await csTournaments();
+  const tabs = withApp(csTabs(), "/cs2") ?? [];
+  if (!data) return { text: "🏆 <b>CS2 turnirlari</b>\n\nYuklab bo'lmadi, keyinroq urinib ko'ring.", keyboard: tabs };
+  // Tanlangan darajalar; hech biri tanlanmagan bo'lsa — hammasi.
+  const tiers = user.csTiers.length ? user.csTiers : CS_TIERS;
+  const pick = <T extends { tier: string | null }>(list: T[]) =>
+    list.filter((t) => isCsTier(t.tier) && tiers.includes(t.tier));
+  const running = pick(data.data.running).slice(0, 8);
+  const upcoming = pick(data.data.upcoming).slice(0, 4);
+  const button = (t: (typeof running)[number], icon: string) => [
+    { text: `${icon} ${shorten(`${t.event} · ${t.name}`, 48)}`, callback_data: `ctn:${t.id}` },
+  ];
+  const text = [
+    "🏆 <b>CS2 turnirlari</b>",
+    "",
+    running.length || upcoming.length
+      ? "🔴 — davom etmoqda, 🗓 — tez orada. Jadval va o'yinlar uchun turnirni bosing."
+      : "Hozir tanlangan darajada turnir yo'q.",
+  ].join("\n");
+  return {
+    text,
+    keyboard: [...running.map((t) => button(t, "🔴")), ...upcoming.map((t) => button(t, "🗓")), ...tabs],
+  };
+}
+
+async function csTournamentView(user: User, id: number): Promise<View> {
+  const data = await csTournament(id);
+  const back = [
+    [
+      { text: "⬅️ Turnirlar", callback_data: "cto" },
+      { text: "🔄", callback_data: `ctn:${id}` },
+    ],
+  ];
+  if (!data) return { text: "Turnirni yuklab bo'lmadi, keyinroq urinib ko'ring.", keyboard: back };
+  const t = data.tournament;
+  const lines = [tournamentTitle(t)];
+  const dates = [t.beginAt, t.endAt].filter((d) => d !== null).map((d) => formatDate(d));
+  const info = [dates.join(" – "), t.prizepool ? `💰 ${escapeHtml(t.prizepool)}` : ""].filter(Boolean);
+  if (info.length) lines.push(info.join(" · "));
+  if (data.standings.length) lines.push("", csStandingsBlock(data.standings, user.csFavorites));
+
+  const line = (m: (typeof data.matches)[number]) =>
+    csMatchLine(
+      {
+        team1Id: m.team1.id,
+        team2Id: m.team2.id,
+        team1Name: m.team1.name,
+        team2Name: m.team2.name,
+        score1: m.score1,
+        score2: m.score2,
+        status: m.status,
+        bestOf: m.bestOf,
+        kickoff: m.kickoff,
+      },
+      user.csFavorites,
+    );
+  const live = data.matches.filter((m) => m.status === "running");
+  const results = data.matches.filter((m) => m.status === "finished").slice(-6).reverse();
+  const next = data.matches.filter((m) => m.status === "not_started").slice(0, 6);
+  if (live.length) lines.push("", "<b>Jonli:</b>", ...live.map(line));
+  if (results.length) lines.push("", "<b>So'nggi natijalar:</b>", ...results.map(line));
+  if (next.length) {
+    lines.push("", "<b>Keyingi o'yinlar:</b>", ...next.map((m) => `🗓 ${formatDay(m.kickoff)} ${line(m).replace(/^🕒 /, "")}`));
+  }
+  return { text: lines.join("\n"), keyboard: withApp(back, `/cs2/tournaments/${id}`) };
+}
+
+function csSettingsView(user: User): View {
+  const lines = [
+    "🎮 <b>CS2</b>",
+    "",
+    "Qaysi darajadagi turnirlar o'yinlari ro'yxatlarda ko'rinsin va xabarlari kelsin? Hammasini o'chirsangiz, CS2 xabarlari kelmaydi.",
+    "",
+    ...CS_TIERS.map((t) => `<b>${CS_TIER_INFO[t].name}</b> — ${CS_TIER_INFO[t].hint}`),
+    "",
+    "Xabar turlari (1 soat oldin, boshlanganda, tugaganda) futbol bilan umumiy — /settings.",
+  ];
+  if (user.csFavorites.length) {
+    lines.push("", `⭐ Sevimli CS2 jamoalari: ${user.csFavorites.length} ta (ilovada jamoa sahifasidan qo'shiladi)`);
+  }
+  return {
+    text: lines.join("\n"),
+    keyboard: [
+      ...CS_TIERS.map((t) => [
+        {
+          text: `${user.csTiers.includes(t) ? "✅" : "⬜️"} ${CS_TIER_INFO[t].name}`,
+          callback_data: `ctr:${t}`,
+        },
+      ]),
+      [
+        { text: "📅 CS2 o'yinlari", callback_data: "csd:0" },
+        { text: "🔔 Xabarlar", callback_data: "set" },
+      ],
+    ],
+  };
+}
+
 // ---- Sozlamalar ---------------------------------------------------------------
 
 function leaguesView(user: User, footer = ""): View {
@@ -159,7 +359,7 @@ function settingsView(user: User): View {
     text: [
       "🔔 <b>Xabarlar</b>",
       "",
-      "Tanlangan chempionatlar o'yinlari haqida bot quyidagi paytlarda yozadi:",
+      "Tanlangan chempionatlar va CS2 turnirlari o'yinlari haqida bot quyidagi paytlarda yozadi:",
       "",
       user.onlyFavorites
         ? `⭐ Faqat sevimli jamoalar o'yinlari${user.favorites.length ? "" : " — hali jamoa tanlanmagan, /teams"}`
@@ -174,6 +374,7 @@ function settingsView(user: User): View {
         { text: "⚽️ Chempionatlar", callback_data: "lgs" },
         { text: "⭐ Jamoalar", callback_data: "tml" },
       ],
+      [{ text: "🎮 CS2 turnirlari", callback_data: "cse" }],
     ],
   };
 }
@@ -234,7 +435,7 @@ async function onMessage(message: Message) {
         [
           `Salom${user.fullName ? `, ${escapeHtml(user.fullName)}` : ""}! ⚽️`,
           "",
-          "Men top-5 chempionat — 🏴󠁧󠁢󠁥󠁮󠁧󠁿 Angliya, 🇪🇸 Ispaniya, 🇮🇹 Italiya, 🇩🇪 Germaniya, 🇫🇷 Fransiya — va 🏆 Chempionlar ligasi o'yinlari va natijalarini kuzatib boraman.",
+          "Men top-5 chempionat — 🏴󠁧󠁢󠁥󠁮󠁧󠁿 Angliya, 🇪🇸 Ispaniya, 🇮🇹 Italiya, 🇩🇪 Germaniya, 🇫🇷 Fransiya — va 🏆 Chempionlar ligasi, hamda 🎮 CS2 turnirlari o'yinlari va natijalarini kuzatib boraman.",
           "",
           "🔔 Har bir o'yin haqida xabar yuboraman:",
           "• boshlanishidan 1 soat oldin (keyin — tarkiblar)",
@@ -246,6 +447,7 @@ async function onMessage(message: Message) {
           "/live — jonli o'yinlar",
           "/results — so'nggi natijalar",
           "/table — turnir jadvali",
+          "/cs — CS2: o'yinlar, jonli, natijalar, turnirlar",
           "/leagues — chempionatlarni tanlash",
           "/teams — sevimli jamoalar",
           "/settings — xabarlar sozlamalari",
@@ -277,11 +479,14 @@ async function onMessage(message: Message) {
       return send(user, teamLeaguesView(user));
     case "/settings":
       return send(user, settingsView(user));
+    case "/cs":
+    case "/cs2":
+      return send(user, csDayView(user, 0));
   }
 
   await sendMessage(
     user.telegramId,
-    "Buyruqlar: /today, /tomorrow, /live, /results, /table, /leagues, /teams, /settings",
+    "Buyruqlar: /today, /tomorrow, /live, /results, /table, /cs, /leagues, /teams, /settings",
     withApp(),
   );
 }
@@ -337,6 +542,29 @@ async function onCallback(query: NonNullable<Update["callback_query"]>) {
     }
     case "tml":
       return edit(teamLeaguesView(user));
+    case "csd": {
+      const offset = Math.min(MAX_DAY, Math.max(MIN_DAY, Number(arg) || 0));
+      return edit(csDayView(user, offset));
+    }
+    case "csl":
+      return edit(csLiveView(user));
+    case "csr":
+      return edit(csResultsView(user));
+    case "cto":
+      return edit(csTournamentsView(user));
+    case "ctn": {
+      const id = Number(arg);
+      if (!Number.isInteger(id) || id <= 0) break;
+      return edit(csTournamentView(user, id));
+    }
+    case "cse":
+      return edit(csSettingsView(user));
+    case "ctr": {
+      if (!isCsTier(arg)) break;
+      user = await updateUser(user, { csTiers: toggleCsTier(user.csTiers, arg) });
+      const on = user.csTiers.includes(arg);
+      return edit(csSettingsView(user), `${CS_TIER_INFO[arg].name}: ${on ? "yoqildi" : "o'chirildi"}`);
+    }
     case "tm":
       if (!isLeague(arg)) break;
       return edit(teamsView(user, arg));

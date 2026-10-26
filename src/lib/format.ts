@@ -59,6 +59,48 @@ export function statusLabel(status: string): string {
   }
 }
 
+// ---- CS2 (PandaScore) ---------------------------------------------------------
+
+/** Turnir darajasi (PandaScore tier): S — eng nufuzli. */
+export type CsTier = "s" | "a" | "b";
+
+export const CS_TIER_INFO: Record<CsTier, { name: string; hint: string }> = {
+  s: { name: "S-tier", hint: "Major, IEM, BLAST, ESL Pro League — eng kuchli turnirlar" },
+  a: { name: "A-tier", hint: "Yirik xalqaro turnirlar" },
+  b: { name: "B-tier", hint: "Ikkinchi darajali turnirlar va saralashlar" },
+};
+
+export const CS_TIERS = Object.keys(CS_TIER_INFO) as CsTier[];
+
+export function isCsTier(value: unknown): value is CsTier {
+  return (CS_TIERS as unknown[]).includes(value);
+}
+
+/** O'tkazilmaydigan (yoki ko'chirilgan) CS2 o'yinlari. */
+export const CS_OFF_STATUSES = ["canceled", "postponed"];
+
+export const csIsLive = (status: string) => status === "running";
+export const csIsFinished = (status: string) => status === "finished";
+export const csIsUpcoming = (status: string) => status === "not_started";
+
+export function csStatusLabel(status: string): string {
+  switch (status) {
+    case "running":
+      return "Jonli";
+    case "finished":
+      return "Tugadi";
+    case "canceled":
+      return "Bekor qilindi";
+    case "postponed":
+      return "Qoldirildi";
+    default:
+      return "";
+  }
+}
+
+/** "BO3"; bitta xaritali o'yin — "BO1". */
+export const bestOfLabel = (n: number) => `BO${n}`;
+
 const WEEKDAYS = ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"];
 
 /** Sananing Toshkent vaqtidagi qismlari. */

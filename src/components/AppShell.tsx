@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Settings, Trophy } from "lucide-react";
+import { CalendarDays, Crosshair, Settings, Trophy } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, useApi } from "@/lib/api-client";
@@ -13,8 +13,12 @@ import { Button, ErrorText, Spinner } from "./ui";
 const TABS = [
   { href: "/", label: "O'yinlar", icon: CalendarDays },
   { href: "/table", label: "Jadval", icon: Trophy },
+  { href: "/cs2", label: "CS2", icon: Crosshair },
   { href: "/settings", label: "Sozlamalar", icon: Settings },
 ];
+
+// CS2 bo'limining ikkinchi asosiy sahifasi: "Orqaga" tugmasi kerak emas.
+const ROOTS = [...TABS.map((t) => t.href), "/cs2/tournaments"];
 
 type MeContextValue = {
   me: Me;
@@ -23,6 +27,8 @@ type MeContextValue = {
   updateSettings: (patch: Partial<UserSettings>) => Promise<void>;
   /** Jamoani sevimlilarga qo'shadi yoki olib tashlaydi. */
   toggleFavorite: (teamId: number) => Promise<void>;
+  /** CS2 jamoasini sevimlilarga qo'shadi yoki olib tashlaydi. */
+  toggleCsFavorite: (teamId: number) => Promise<void>;
 };
 
 const MeContext = createContext<MeContextValue | null>(null);
@@ -59,7 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     waitForWebApp().then((app) => {
       if (cancelled || !app?.isVersionAtLeast("6.1")) return;
-      const isRoot = TABS.some((t) => t.href === pathname);
+      const isRoot = ROOTS.includes(pathname);
       const goBack = () => router.back();
       if (isRoot) {
         app.BackButton.hide();
@@ -98,17 +104,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     [me, setSettings],
   );
 
-  const toggleFavorite = useCallback(
-    async (teamId: number) => {
+  /** Futbol (`favorites`) yoki CS2 (`csFavorites`) sevimlilari: darhol o'zgaradi, so'ng saqlanadi. */
+  const toggleIn = useCallback(
+    async (field: "favorites" | "csFavorites", endpoint: string, teamId: number) => {
       if (!me) return;
       const prev = me.settings;
-      const favorites = prev.favorites.includes(teamId)
-        ? prev.favorites.filter((id) => id !== teamId)
-        : [...prev.favorites, teamId];
-      setSettings({ ...prev, favorites });
+      const list = prev[field].includes(teamId)
+        ? prev[field].filter((id) => id !== teamId)
+        : [...prev[field], teamId];
+      setSettings({ ...prev, [field]: list });
       haptic("success");
       try {
-        const res = await api<{ settings: UserSettings }>("/api/favorites", {
+        const res = await api<{ settings: UserSettings }>(endpoint, {
           method: "POST",
           body: { teamId },
         });
@@ -120,6 +127,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }
     },
     [me, setSettings],
+  );
+  const toggleFavorite = useCallback((teamId: number) => toggleIn("favorites", "/api/favorites", teamId), [toggleIn]);
+  const toggleCsFavorite = useCallback(
+    (teamId: number) => toggleIn("csFavorites", "/api/cs2/favorites", teamId),
+    [toggleIn],
   );
 
   if (inTelegram === false) {
@@ -148,7 +160,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <MeContext.Provider value={{ me, reload, updateSettings, toggleFavorite }}>
+    <MeContext.Provider value={{ me, reload, updateSettings, toggleFavorite, toggleCsFavorite }}>
       <main className="mx-auto w-full max-w-xl px-4 pt-5 pb-28">{children}</main>
       <BottomNav
         items={TABS.map((tab) => ({

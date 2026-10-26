@@ -1,14 +1,13 @@
 "use client";
 
 import { Star } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
+import { DayStrip } from "@/components/DayStrip";
 import { Card, Chips, Empty, ErrorText, PageHeader, SectionTitle, Spinner } from "@/components/ui";
 import { useApi } from "@/lib/api-client";
 import {
-  addDays,
-  formatDate,
   formatTime,
   isFinished,
   isLive,
@@ -16,45 +15,9 @@ import {
   LEAGUE_INFO,
   leagueLabel,
   type LeagueCode,
-  shortDay,
-  startOfDay,
   statusLabel,
 } from "@/lib/format";
 import type { Match, MatchTeam } from "@/lib/types";
-
-// Bazada 2 kun oldin va 7 kun keyingi o'yinlar bor.
-const DAYS = Array.from({ length: 9 }, (_, i) => i - 2);
-
-function DayStrip({ value, onChange }: { value: number; onChange: (d: number) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  // Tanlangan kun ko'rinib turishi uchun.
-  useEffect(() => {
-    ref.current?.querySelector("[aria-pressed=true]")?.scrollIntoView({ inline: "center", block: "nearest" });
-  }, [value]);
-  const today = startOfDay();
-  return (
-    <div ref={ref} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-      {DAYS.map((d) => {
-        const day = addDays(today, d);
-        const active = d === value;
-        return (
-          <button
-            key={d}
-            type="button"
-            onClick={() => onChange(d)}
-            aria-pressed={active}
-            className={`flex h-14 min-w-14 shrink-0 flex-col items-center justify-center rounded-xl px-2 transition-colors ${
-              active ? "bg-accent text-accent-fg" : "bg-section text-fg"
-            }`}
-          >
-            <span className="text-sm font-medium">{shortDay(day)}</span>
-            <span className={`text-xs ${active ? "opacity-70" : "text-hint"}`}>{formatDate(day)}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 function TeamLine({ team, score, bold, favorite }: { team: MatchTeam; score: string | null; bold: boolean; favorite: boolean }) {
   return (

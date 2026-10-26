@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { CsTier } from "../format";
 
 const createdAt = () =>
   integer("created_at", { mode: "timestamp_ms" })
@@ -29,6 +30,9 @@ export const users = sqliteTable("users", {
   notifyEnd: integer("notify_end", { mode: "boolean" }).notNull().default(true),
   // Xabarlar faqat sevimli jamoalar o'yinlari uchun.
   onlyFavorites: integer("only_favorites", { mode: "boolean" }).notNull().default(false),
+  // CS2: kuzatiladigan turnir darajalari (bo'sh — CS2 o'chirilgan) va sevimli jamoalar (PandaScore id).
+  csTiers: text("cs_tiers", { mode: "json" }).$type<CsTier[]>().notNull().default(sql`'["s","a"]'`),
+  csFavorites: text("cs_favorites", { mode: "json" }).$type<number[]>().notNull().default(sql`'[]'`),
   // Botni bloklagan — xabar yuborilmaydi (/start bosilsa qayta yoqiladi).
   blocked: integer("blocked", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
@@ -86,6 +90,64 @@ export const kv = sqliteTable("kv", {
   value: text("value").notNull(),
 });
 
+// ---- CS2 (PandaScore) ---------------------------------------------------------
+
+export const csTeams = sqliteTable("cs_teams", {
+  // PandaScore id.
+  id: integer("id").primaryKey(),
+  name: text("name").notNull(),
+  acronym: text("acronym"),
+  logo: text("logo"),
+  location: text("location"),
+});
+
+export type CsGameRow = { position: number; status: string; winnerId: number | null; map: string | null };
+
+// Statuslar: not_started, running, finished, canceled, postponed.
+export const csMatches = sqliteTable(
+  "cs_matches",
+  {
+    // PandaScore id.
+    id: integer("id").primaryKey(),
+    tournamentId: integer("tournament_id").notNull(),
+    // "IEM Cologne 2026" (liga + seriya) va turnir bosqichi ("Playoffs", "Group A").
+    eventName: text("event_name").notNull(),
+    tournamentName: text("tournament_name").notNull(),
+    tier: text("tier").$type<CsTier>().notNull(),
+    // O'yin nomidagi bosqich: "Grand final", "Upper bracket semifinal 1".
+    stage: text("stage"),
+    bestOf: integer("best_of").notNull(),
+    kickoff: integer("kickoff", { mode: "timestamp_ms" }).notNull(),
+    beginAt: integer("begin_at", { mode: "timestamp_ms" }),
+    endAt: integer("end_at", { mode: "timestamp_ms" }),
+    status: text("status").notNull(),
+    team1Id: integer("team1_id"),
+    team2Id: integer("team2_id"),
+    team1Name: text("team1_name").notNull(),
+    team2Name: text("team2_name").notNull(),
+    // Yutilgan xaritalar soni.
+    score1: integer("score1"),
+    score2: integer("score2"),
+    winnerId: integer("winner_id"),
+    games: text("games", { mode: "json" }).$type<CsGameRow[]>().notNull().default(sql`'[]'`),
+    stream: text("stream"),
+    soonSent: integer("soon_sent", { mode: "boolean" }).notNull().default(false),
+    startSent: integer("start_sent", { mode: "boolean" }).notNull().default(false),
+    endSent: integer("end_sent", { mode: "boolean" }).notNull().default(false),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [index("cs_matches_kickoff").on(t.kickoff)],
+);
+
+// PandaScore javoblari keshi: turnirlar ro'yxati, turnir jadvali, jamoa statistikasi.
+export const csCache = sqliteTable("cs_cache", {
+  key: text("key").primaryKey(),
+  data: text("data", { mode: "json" }).notNull(),
+  fetchedAt: integer("fetched_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 export type StandingRow = {
   position: number;
   teamId: number;
@@ -106,3 +168,5 @@ export type StandingRow = {
 export type User = typeof users.$inferSelect;
 export type Team = typeof teams.$inferSelect;
 export type Match = typeof matches.$inferSelect;
+export type CsMatch = typeof csMatches.$inferSelect;
+export type CsTeam = typeof csTeams.$inferSelect;
