@@ -3,7 +3,7 @@
 import { Star } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
 import { CsMatchRow, TierBadge } from "@/components/cs";
@@ -83,9 +83,17 @@ function MatchList({ title, list, favorites }: { title: string; list: CsMatch[];
 export default function CsTournamentPage() {
   const { id } = useParams<{ id: string }>();
   const { me } = useMe();
-  const { data, error, loading } = useApi<CsTournamentDetails>(`/api/cs2/tournaments/${id}`);
+  const { data, error, loading, reload } = useApi<CsTournamentDetails>(`/api/cs2/tournaments/${id}`);
   const [tab, setTab] = useState<"table" | "matches" | null>(null);
   const favorites = me.settings.csFavorites;
+  const anyLive = !!data?.matches.some((m) => m.status === "running");
+
+  // Jonli o'yin bo'lsa — hisob va jadval har daqiqada yangilanadi.
+  useEffect(() => {
+    if (!anyLive) return;
+    const timer = setInterval(reload, 60_000);
+    return () => clearInterval(timer);
+  }, [anyLive, reload]);
 
   if (loading && !data) return <Spinner />;
   if (!data) return <ErrorText>{error}</ErrorText>;

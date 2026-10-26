@@ -346,12 +346,16 @@ function standingDto(s: PsStanding): CsStandingRow {
 
 // ---- Kesh (turnirlar, jadval, statistika) ---------------------------------------
 
-/** TTL ichida — keshdan; API ishlamasa eskisi qaytadi. */
-async function cached<T>(key: string, ttl: number, load: () => Promise<T>): Promise<{ data: T; fetchedAt: Date } | null> {
+/** TTL ichida — keshdan; API ishlamasa eskisi qaytadi. TTL keshdagi ma'lumotga qarab ham bo'lishi mumkin. */
+async function cached<T>(
+  key: string,
+  ttl: number | ((data: T) => number),
+  load: () => Promise<T>,
+): Promise<{ data: T; fetchedAt: Date } | null> {
   await ensureSchema();
   const row = await db.query.csCache.findFirst({ where: eq(csCache.key, key) });
   const old = row ? { data: row.data as T, fetchedAt: row.fetchedAt } : null;
-  if (old && Date.now() - old.fetchedAt.getTime() < ttl) return old;
+  if (old && Date.now() - old.fetchedAt.getTime() < (typeof ttl === "function" ? ttl(old.data) : ttl)) return old;
   if (!csEnabled()) return old;
   try {
     const data = await load();
@@ -382,7 +386,10 @@ export async function csTournaments() {
 
 /** Turnir: ma'lumot, jadval (guruh yoki pley-off) va barcha o'yinlari. */
 export async function csTournament(id: number) {
-  const result = await cached(`tournament:${id}`, TOURNAMENT_TTL_MS, async () => {
+  // Jonli o'yin bo'lsa — har daqiqada yangilanadi (hisob va jadval o'zgarib turadi).
+  const ttl = (d: { matches: { status: string }[] }) =>
+    d.matches.some((m) => m.status === "running") ? MINUTE : TOURNAMENT_TTL_MS;
+  const result = await cached(`tournament:${id}`, ttl, async () => {
     const { tournament, standings, matches } = await fetchCsTournament(id);
     await saveTeams([
       ...standings.map((s) => teamRow(s.team)),

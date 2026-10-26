@@ -148,3 +148,44 @@ export type CsTeamStats = {
   upcoming: CsMatch[];
   fetchedAt: string;
 };
+
+// ---- Shaxmat (Lichess) ----------------------------------------------------------
+
+export type ChessPlayer = { name: string; title?: string; rating?: number; fed?: string };
+
+export type ChessRound = {
+  id: string;
+  name: string;
+  url: string;
+  startsAt?: number;
+  finishedAt?: number;
+  finished?: boolean;
+  ongoing?: boolean;
+};
+
+export type ChessTourSummary = {
+  id: string;
+  name: string;
+  tier: number | null;
+  dates: number[];
+  /** O'zbek shaxmatchisi qatnashadimi. */
+  uzb: boolean;
+  round: ChessRound | null;
+};
+
+export type ChessStanding = ChessPlayer & { played?: number; score?: number; rank?: number };
+
+export type ChessTourDetails = {
+  tour: {
+    id: string;
+    name: string;
+    url: string;
+    dates: number[];
+    info: { format?: string; location?: string; tc?: string; players?: string };
+  };
+  rounds: ChessRound[];
+  standings: ChessStanding[];
+};
+
+/** status: "*" — davom etmoqda, "1-0", "0-1", "½-½". */
+export type ChessGame = { id: string; players: [ChessPlayer, ChessPlayer]; status: string };
