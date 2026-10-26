@@ -11,6 +11,7 @@ import {
   formatTime,
 } from "./format";
 import type { CsStandingRow, CsTournament } from "./types";
+import type { MapInfo } from "./cs-maps";
 
 function teamName(name: string, id: number | null, favorites: readonly number[]) {
   const text = escapeHtml(name);
@@ -86,18 +87,30 @@ export function csNotificationText(kind: Exclude<CsNotifyKind, "end">, list: CsM
   return [head, "", ...body, ...(kind === "start" && links.length ? ["", ...links] : [])].join("\n");
 }
 
-/** Xaritalar natijasi: "1. Mirage — NAVI". */
-function mapLines(m: CsMatch): string[] {
-  return m.games
-    .filter((g) => g.status === "finished" && g.winnerId !== null)
-    .map((g) => {
-      const winner = g.winnerId === m.team1Id ? m.team1Name : g.winnerId === m.team2Id ? m.team2Name : "?";
-      return `🗺 ${g.position}-xarita${g.map ? ` · ${escapeHtml(g.map)}` : ""} — <b>${escapeHtml(winner)}</b>`;
-    });
+/** Xarita nomi (bo3.gg'dan, bo'lmasa PandaScore'dan). */
+const mapName = (m: CsMatch, position: number, info?: Map<number, MapInfo>) =>
+  info?.get(position)?.map ?? m.games.find((g) => g.position === position)?.map ?? null;
+
+/** G'olib nuqtai nazaridan raundlar: "13:11". */
+function winnerRounds(m: CsMatch, position: number, info?: Map<number, MapInfo>) {
+  const rounds = info?.get(position)?.rounds;
+  const game = m.games.find((g) => g.position === position);
+  if (!rounds || !game) return null;
+  return game.winnerId === m.team1Id ? `${rounds[0]}:${rounds[1]}` : `${rounds[1]}:${rounds[0]}`;
 }
 
-/** "O'yin tugadi" xabari bitta o'yin uchun: turnir, hisob, xaritalar. */
-export function csMatchEndText(m: CsMatch, user: User): string {
+/** Xaritalar natijasi: "🗺 1. Mirage — NAVI 13:11". */
+function mapLines(m: CsMatch, info?: Map<number, MapInfo>): string[] {
+  return finishedMaps(m).map((g) => {
+    const winner = g.winnerId === m.team1Id ? m.team1Name : g.winnerId === m.team2Id ? m.team2Name : "?";
+    const map = mapName(m, g.position, info);
+    const rounds = winnerRounds(m, g.position, info);
+    return `🗺 ${g.position}. ${map ? escapeHtml(map) : "xarita"} — <b>${escapeHtml(winner)}</b>${rounds ? ` ${rounds}` : ""}`;
+  });
+}
+
+/** "O'yin tugadi" xabari bitta o'yin uchun: turnir, hisob, xaritalar (nomi va raundlari bilan). */
+export function csMatchEndText(m: CsMatch, user: User, info?: Map<number, MapInfo>): string {
   const [t1, t2] = teams(m, user.csFavorites);
   const winner = m.winnerId === m.team1Id ? m.team1Name : m.winnerId === m.team2Id ? m.team2Name : null;
   const lines = [
@@ -107,7 +120,7 @@ export function csMatchEndText(m: CsMatch, user: User): string {
     // Xaritalar bo'lsa hisob ulardan (API'dagi umumiy hisob kechikishi mumkin), texnik g'alabada — API'dan.
     `${t1} ${finishedMaps(m).length ? `<b>${scoreAfter(m, Infinity).join(":")}</b>` : score(m)} ${t2} · ${bestOfLabel(m.bestOf)}`,
   ];
-  const maps = mapLines(m);
+  const maps = mapLines(m, info);
   if (maps.length) lines.push("", ...maps);
   if (winner) lines.push("", `🏆 G'olib: <b>${escapeHtml(winner)}</b>`);
   return lines.join("\n");
@@ -133,23 +146,28 @@ export function decidesMatch(m: CsMatch, position: number) {
 }
 
 /** "Xarita tugadi" xabari: kim yutdi, umumiy hisob va o'yin qanday davom etadi. */
-export function csMapEndText(m: CsMatch, position: number, user: User): string {
+export function csMapEndText(m: CsMatch, position: number, user: User, info?: Map<number, MapInfo>): string {
   const game = m.games.find((g) => g.position === position);
   const [t1, t2] = teams(m, user.csFavorites);
   const [s1, s2] = scoreAfter(m, position);
   const winner = game?.winnerId === m.team1Id ? m.team1Name : m.team2Name;
+  const map = mapName(m, position, info);
+  const rounds = winnerRounds(m, position, info);
   const need = Math.ceil(m.bestOf / 2);
   const next = position + 1;
+  // Xaritalar oldindan tanlanadi — keyingisining nomi odatda ma'lum.
+  const nextMap = mapName(m, next, info);
+  const nextLabel = `${next}-xarita${nextMap ? ` (${escapeHtml(nextMap)})` : ""}`;
   let outlook: string;
-  if (s1 === need - 1 && s2 === need - 1) outlook = `🔥 Hal qiluvchi ${next}-xarita oldinda`;
-  else if (s1 === need - 1) outlook = `⏳ ${escapeHtml(m.team1Name)} g'alabaga bir xarita qoldi · keyingi: ${next}-xarita`;
-  else if (s2 === need - 1) outlook = `⏳ ${escapeHtml(m.team2Name)} g'alabaga bir xarita qoldi · keyingi: ${next}-xarita`;
-  else outlook = `▶️ Keyingi: ${next}-xarita`;
+  if (s1 === need - 1 && s2 === need - 1) outlook = `🔥 Hal qiluvchi ${nextLabel} oldinda`;
+  else if (s1 === need - 1) outlook = `⏳ ${escapeHtml(m.team1Name)} g'alabaga bir xarita qoldi · keyingi: ${nextLabel}`;
+  else if (s2 === need - 1) outlook = `⏳ ${escapeHtml(m.team2Name)} g'alabaga bir xarita qoldi · keyingi: ${nextLabel}`;
+  else outlook = `▶️ Keyingi: ${nextLabel}`;
   return [
-    `🗺 <b>CS2 · ${position}-xarita tugadi</b>${game?.map ? ` · ${escapeHtml(game.map)}` : ""}`,
+    `🗺 <b>CS2 · ${position}-xarita tugadi</b>${map ? ` · ${escapeHtml(map)}` : ""}`,
     csEventLabel(m) + (m.stage ? ` · ${escapeHtml(m.stage)}` : ""),
     "",
-    `✅ <b>${escapeHtml(winner)}</b> ${position}-xaritani yutdi`,
+    `✅ <b>${escapeHtml(winner)}</b> ${map ? `${escapeHtml(map)} xaritasini` : `${position}-xaritani`} yutdi${rounds ? ` · <b>${rounds}</b>` : ""}`,
     `${t1} <b>${s1}:${s2}</b> ${t2} · ${bestOfLabel(m.bestOf)}`,
     "",
     outlook,

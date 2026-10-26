@@ -63,7 +63,14 @@ export type Team = { id: number; name: string; shortName: string; crest: string 
 
 export type CsTeamRef = { id: number | null; name: string; acronym: string | null; logo: string | null };
 
-export type CsGame = { position: number; status: string; winnerId: number | null; map: string | null };
+export type CsGame = {
+  position: number;
+  status: string;
+  winnerId: number | null;
+  map: string | null;
+  /** Raundlar [1-jamoa, 2-jamoa] — faqat o'yin sahifasida (bo3.gg'dan). */
+  rounds?: [number, number] | null;
+};
 
 export type CsMatch = {
   id: number;

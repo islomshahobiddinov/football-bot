@@ -1,5 +1,6 @@
 import { and, eq, gte, lte, or } from "drizzle-orm";
 import { appButton, sendNotification, type InlineKeyboard } from "./bot";
+import { csMapInfo, type MapInfo } from "./cs-maps";
 import {
   csMapEndText,
   csMatchEndText,
@@ -125,12 +126,22 @@ export async function runCsNotifications(): Promise<number> {
 
   const app = appButton("📱 CS2 o'yinlari", "/cs2");
   const keyboard: InlineKeyboard | undefined = app ? [[app]] : undefined;
+  // Xarita nomlari va raundlar (bo3.gg) — har bir o'yin uchun bir marta, faqat kerak bo'lsa.
+  const infos = new Map<number, Promise<Map<number, MapInfo>>>();
+  const mapInfo = (m: CsMatch) => {
+    if (!infos.has(m.id)) infos.set(m.id, csMapInfo(m));
+    return infos.get(m.id)!;
+  };
   let sent = 0;
   for (const user of list) {
     const texts: string[] = [];
-    for (const { m, position } of maps) if (wantsMaps(user, m)) texts.push(csMapEndText(m, position, user));
+    for (const { m, position } of maps) {
+      if (wantsMaps(user, m)) texts.push(csMapEndText(m, position, user, await mapInfo(m)));
+    }
     // Har bir tugagan o'yin xaritalar bilan alohida xabarda.
-    for (const m of toSend.end) if (wants(user, "end", m)) texts.push(csMatchEndText(m, user));
+    for (const m of toSend.end) {
+      if (wants(user, "end", m)) texts.push(csMatchEndText(m, user, await mapInfo(m)));
+    }
     for (const kind of ["start", "soon"] as const) {
       const games = toSend[kind].filter((m) => wants(user, kind, m));
       if (games.length) texts.push(csNotificationText(kind, games, user));

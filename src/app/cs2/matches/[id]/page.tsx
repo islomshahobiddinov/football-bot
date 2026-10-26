@@ -52,7 +52,8 @@ export default function CsMatchPage() {
   const done = csIsFinished(m.status);
   const favorites = me.settings.csFavorites;
   const fav = (t: CsTeamRef) => t.id !== null && favorites.includes(t.id);
-  const games = m.games.filter((g) => g.status !== "not_started" || g.winnerId !== null);
+  // Tanlangan, lekin hali o'ynalmagan xaritalar ham ko'rinadi (nomi ma'lum bo'lsa).
+  const games = m.games.filter((g) => g.status !== "not_started" || g.winnerId !== null || g.map);
   const nameOf = (teamId: number | null) =>
     teamId === m.team1.id ? m.team1.name : teamId === m.team2.id ? m.team2.name : null;
 
@@ -98,6 +99,11 @@ export default function CsMatchPage() {
                   <li key={g.position} className="flex items-center gap-3 py-2.5 text-sm">
                     <span className="w-16 shrink-0 text-hint">{g.position}-xarita</span>
                     <span className="min-w-0 flex-1 truncate">{g.map ?? ""}</span>
+                    {g.rounds && (
+                      <span className="shrink-0 font-semibold tabular-nums">
+                        {g.rounds[0]}:{g.rounds[1]}
+                      </span>
+                    )}
                     {winner ? (
                       <span className="truncate font-medium">✅ {winner}</span>
                     ) : g.status === "running" ? (

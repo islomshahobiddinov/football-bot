@@ -12,6 +12,7 @@ import {
   type PsTeam,
   type PsTournament,
 } from "./cs-api";
+import { csMapInfo, type MapInfo } from "./cs-maps";
 import { csCache, csMatches, csTeams, db, ensureSchema, kv, type CsMatch, type CsTeam } from "./db";
 import { addDays, CS_OFF_STATUSES, DAY_MS, isCsTier, startOfDay, type CsTier } from "./format";
 import type { CsStandingRow, CsTeamStats } from "./types";
@@ -280,11 +281,30 @@ function psMatchDto(m: PsMatch) {
 
 /** O'yin sahifasi uchun: bazada bo'lmasa (eski yoki boshqa darajadagi o'yin) — API'dan. */
 export async function csMatchView(id: number) {
+  let fields: MatchFields;
+  let dto: ReturnType<typeof matchDto>;
   const row = await csMatchById(id);
-  if (row) return (await csMatchDtos([row]))[0];
-  if (!csEnabled()) return null;
-  const [m] = await fetchCsMatchesByIds([id]);
-  return m ? psMatchDto(m) : null;
+  if (row) {
+    fields = row;
+    dto = (await csMatchDtos([row]))[0];
+  } else {
+    if (!csEnabled()) return null;
+    const [m] = await fetchCsMatchesByIds([id]);
+    if (!m) return null;
+    const { tier, values } = parseMatch(m);
+    fields = { id: m.id, tier, ...values };
+    dto = psMatchDto(m);
+  }
+  // Xarita nomlari va raundlar hisobi (bo3.gg) — o'yin boshlangan bo'lsa.
+  const info = fields.status === "not_started" ? new Map<number, MapInfo>() : await csMapInfo(fields);
+  return {
+    ...dto,
+    games: dto.games.map((g) => ({
+      ...g,
+      map: info.get(g.position)?.map ?? g.map,
+      rounds: info.get(g.position)?.rounds ?? null,
+    })),
+  };
 }
 
 const CURRENCIES: Record<string, string> = { "United States Dollar": "$", Euro: "€" };
