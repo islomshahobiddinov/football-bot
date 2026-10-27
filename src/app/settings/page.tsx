@@ -257,6 +257,32 @@ export default function SettingsPage() {
       </div>
 
       <div className="space-y-1.5">
+        <SectionTitle>🥊 MMA</SectionTitle>
+        <Card className="py-1">
+          <ul className="divide-y divide-line">
+            <Row
+              title="UFC"
+              hint="1 soat oldin (asosiy kard) va turnir yakunlanganda — barcha natijalar"
+              checked={s.mmaUfc}
+              onChange={(v) => update({ mmaUfc: v })}
+            />
+            <Row
+              title="Octagon"
+              hint="1 soat oldin va natijalar saytga kiritilganda (odatda bir necha kun keyin)"
+              checked={s.mmaOctagon}
+              onChange={(v) => update({ mmaOctagon: v })}
+            />
+            <Row
+              title="🥊 UFC: har bir jang"
+              hint="Asosiy kard va 🇺🇿 oʻzbek jangchilari janglari tugashi bilan"
+              checked={s.mmaFights}
+              onChange={(v) => update({ mmaFights: v })}
+            />
+          </ul>
+        </Card>
+      </div>
+
+      <div className="space-y-1.5">
         <SectionTitle>📰 Yangiliklar</SectionTitle>
         <Card className="py-1">
           <ul className="divide-y divide-line">

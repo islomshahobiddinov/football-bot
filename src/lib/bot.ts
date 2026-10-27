@@ -138,6 +138,7 @@ export const BOT_COMMANDS = [
   { command: "table", description: "Turnir jadvali" },
   { command: "cs", description: "CS2: o'yinlar, natijalar, turnirlar" },
   { command: "chess", description: "Shaxmat: turnirlar, jadval, natijalar" },
+  { command: "mma", description: "MMA: UFC va Octagon turnirlari, natijalar" },
   { command: "news", description: "Soʻnggi yangiliklar" },
   { command: "leagues", description: "Qaysi chempionatlarni kuzatish" },
   { command: "teams", description: "Sevimli jamoalar" },

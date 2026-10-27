@@ -90,5 +90,8 @@ export function settingsOf(user: User) {
     newsChess: user.newsChess,
     chessRounds: user.chessRounds,
     chessUzb: user.chessUzb,
+    mmaUfc: user.mmaUfc,
+    mmaOctagon: user.mmaOctagon,
+    mmaFights: user.mmaFights,
   };
 }

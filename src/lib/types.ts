@@ -22,6 +22,10 @@ export type Settings = {
   /** Shaxmat: tur natijalari va o'zbek shaxmatchilari partiyalari. */
   chessRounds: boolean;
   chessUzb: boolean;
+  /** MMA: turnirlar (1 soat oldin, natijalar) va UFC'da har bir jang natijasi. */
+  mmaUfc: boolean;
+  mmaOctagon: boolean;
+  mmaFights: boolean;
 };
 
 export type Me = {
@@ -191,3 +195,51 @@ export type ChessTourDetails = {
 
 /** status: "*" — davom etmoqda, "1-0", "0-1", "½-½". */
 export type ChessGame = { id: string; players: [ChessPlayer, ChessPlayer]; status: string };
+
+// ---- MMA (UFC — ESPN, Octagon — octagonleague.com) ------------------------------
+
+export type MmaPromo = "ufc" | "octagon";
+
+/** pre — hali boshlanmagan, live — davom etmoqda, done — tugagan. */
+export type MmaStatus = "pre" | "live" | "done";
+
+export type MmaFighter = { name: string; country: string | null; record: string | null };
+
+export type MmaFight = {
+  id: string;
+  /** main — asosiy kard, prelims — dastlabki janglar. */
+  card: "main" | "prelims";
+  weight: string | null;
+  /** "Titul uchun jang" (Octagon). */
+  title: string | null;
+  status: MmaStatus;
+  fighters: [MmaFighter, MmaFighter];
+  /** G'olib (0 yoki 1); durang yoki natijasiz — null. */
+  winner: 0 | 1 | null;
+  /** "KO/TKO (Punches)", "SUB", "Hakamlar qarori", "Durang". */
+  method: string | null;
+  round: number | null;
+  /** Raund ichidagi vaqt: "4:54". */
+  time: string | null;
+};
+
+export type MmaEventSummary = {
+  /** "ufc-600061267", "oct-octagon-92-". */
+  id: string;
+  promo: MmaPromo;
+  /** "UFC 334", "OCTAGON 92". */
+  name: string;
+  /** Asosiy jang: "Gane vs. Hokit". */
+  headline: string | null;
+  /** Boshlanish (UFC — asosiy kard), ms. */
+  date: number;
+  status: MmaStatus;
+};
+
+export type MmaEvent = MmaEventSummary & {
+  location: string | null;
+  url: string;
+  stream: string | null;
+  /** Asosiy jang birinchi. */
+  fights: MmaFight[];
+};

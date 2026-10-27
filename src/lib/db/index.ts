@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS users (
   news_chess INTEGER NOT NULL DEFAULT 1,
   chess_rounds INTEGER NOT NULL DEFAULT 1,
   chess_uzb INTEGER NOT NULL DEFAULT 1,
+  mma_ufc INTEGER NOT NULL DEFAULT 1,
+  mma_octagon INTEGER NOT NULL DEFAULT 1,
+  mma_fights INTEGER NOT NULL DEFAULT 1,
   blocked INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
@@ -118,6 +121,10 @@ CREATE TABLE IF NOT EXISTS chess_events (
   key TEXT PRIMARY KEY,
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
+CREATE TABLE IF NOT EXISTS mma_events (
+  key TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
+);
 `;
 
 function makeClient(): Client {
@@ -175,6 +182,14 @@ async function migrate() {
   }
   if (!userColumns.rows.some((c) => c.name === "cs_notify_map_start")) {
     await client.execute("ALTER TABLE users ADD COLUMN cs_notify_map_start INTEGER NOT NULL DEFAULT 1");
+  }
+  // MMA keyinroq qo'shildi.
+  if (!userColumns.rows.some((c) => c.name === "mma_ufc")) {
+    await client.batch([
+      "ALTER TABLE users ADD COLUMN mma_ufc INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE users ADD COLUMN mma_octagon INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE users ADD COLUMN mma_fights INTEGER NOT NULL DEFAULT 1",
+    ]);
   }
   const csColumns = await client.execute("PRAGMA table_info(cs_matches)");
   if (!csColumns.rows.some((c) => c.name === "maps_sent")) {

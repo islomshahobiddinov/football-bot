@@ -2,10 +2,11 @@ import { runChess } from "./chess";
 import { refreshCs } from "./cs";
 import { runCsNotifications } from "./cs-notifications";
 import { refreshMatches } from "./matches";
+import { runMma } from "./mma";
 import { runNews } from "./news";
 import { runNotifications } from "./notifications";
 
-/** Bitta qadam: futbol va CS2 o'yinlarini yangilash, so'ng xabarlar, shaxmat natijalari va yangiliklar. */
+/** Bitta qadam: futbol va CS2 o'yinlarini yangilash, so'ng xabarlar, shaxmat, MMA va yangiliklar. */
 export async function runTick(): Promise<number> {
   try {
     await refreshMatches();
@@ -39,6 +40,11 @@ export async function runTick(): Promise<number> {
     sent += await runChess();
   } catch (err) {
     console.error("Shaxmat xatosi:", err);
+  }
+  try {
+    sent += await runMma();
+  } catch (err) {
+    console.error("MMA xatosi:", err);
   }
   return sent;
 }

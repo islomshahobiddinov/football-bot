@@ -165,3 +165,107 @@ export function formatLeft(value: string | number | Date): string {
   const m = min % 60;
   return m ? `${h} soat ${m} daqiqa` : `${h} soat`;
 }
+
+// ---- MMA ----------------------------------------------------------------------
+
+export const MMA_PROMO_INFO = {
+  ufc: { name: "UFC", hint: "ESPN — jonli natijalar" },
+  octagon: { name: "Octagon", hint: "octagonleague.com — natijalar turnirdan keyin" },
+} as const;
+
+const FLAGS: Record<string, string> = {
+  uzbekistan: "🇺🇿",
+  kazakhstan: "🇰🇿",
+  kyrgyzstan: "🇰🇬",
+  tajikistan: "🇹🇯",
+  turkmenistan: "🇹🇲",
+  russia: "🇷🇺",
+  azerbaijan: "🇦🇿",
+  armenia: "🇦🇲",
+  georgia: "🇬🇪",
+  ukraine: "🇺🇦",
+  belarus: "🇧🇾",
+  moldova: "🇲🇩",
+  mongolia: "🇲🇳",
+  afghanistan: "🇦🇫",
+  iran: "🇮🇷",
+  "türkiye": "🇹🇷",
+  turkey: "🇹🇷",
+  usa: "🇺🇸",
+  "united states": "🇺🇸",
+  canada: "🇨🇦",
+  mexico: "🇲🇽",
+  brazil: "🇧🇷",
+  argentina: "🇦🇷",
+  peru: "🇵🇪",
+  chile: "🇨🇱",
+  colombia: "🇨🇴",
+  venezuela: "🇻🇪",
+  ecuador: "🇪🇨",
+  england: "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+  scotland: "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+  wales: "🏴󠁧󠁢󠁷󠁬󠁳󠁿",
+  ireland: "🇮🇪",
+  "united kingdom": "🇬🇧",
+  france: "🇫🇷",
+  germany: "🇩🇪",
+  spain: "🇪🇸",
+  italy: "🇮🇹",
+  poland: "🇵🇱",
+  netherlands: "🇳🇱",
+  belgium: "🇧🇪",
+  sweden: "🇸🇪",
+  norway: "🇳🇴",
+  denmark: "🇩🇰",
+  czechia: "🇨🇿",
+  "czech republic": "🇨🇿",
+  slovakia: "🇸🇰",
+  austria: "🇦🇹",
+  switzerland: "🇨🇭",
+  serbia: "🇷🇸",
+  croatia: "🇭🇷",
+  romania: "🇷🇴",
+  bulgaria: "🇧🇬",
+  australia: "🇦🇺",
+  "new zealand": "🇳🇿",
+  china: "🇨🇳",
+  japan: "🇯🇵",
+  "south korea": "🇰🇷",
+  korea: "🇰🇷",
+  philippines: "🇵🇭",
+  thailand: "🇹🇭",
+  india: "🇮🇳",
+  "south africa": "🇿🇦",
+  nigeria: "🇳🇬",
+  cameroon: "🇨🇲",
+  "united arab emirates": "🇦🇪",
+  uae: "🇦🇪",
+  israel: "🇮🇱",
+};
+
+/** Davlat nomi (inglizcha, istalgan registrda) → bayroq; noma'lum bo'lsa — bo'sh. */
+export function countryFlag(country: string | null | undefined): string {
+  return (country && FLAGS[country.trim().toLowerCase()]) || "";
+}
+
+export const isUzbek = (country: string | null | undefined) => country?.trim().toLowerCase() === "uzbekistan";
+
+const WEIGHTS: [RegExp, string][] = [
+  [/наилегч/i, "Flyweight"],
+  [/легчайш/i, "Bantamweight"],
+  [/полул[её]гк/i, "Featherweight"],
+  [/л[её]гк/i, "Lightweight"],
+  [/полусредн/i, "Welterweight"],
+  [/средн/i, "Middleweight"],
+  [/полутяж/i, "Light Heavyweight"],
+  [/тяж/i, "Heavyweight"],
+  [/минимальн|строу/i, "Strawweight"],
+];
+
+/** Vazn toifasi: Octagon'ning ruscha nomlari inglizchaga, "W Strawweight" → "Strawweight (ayollar)". */
+export function weightLabel(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const women = /^W\s+|женщ/i.test(raw);
+  const name = WEIGHTS.find(([re]) => re.test(raw))?.[1] ?? raw.replace(/^W\s+/, "").replace(/\s*вес$/i, "").trim();
+  return women ? `${name} (ayollar)` : name;
+}

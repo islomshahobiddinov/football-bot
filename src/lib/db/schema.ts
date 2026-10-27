@@ -44,6 +44,10 @@ export const users = sqliteTable("users", {
   // Shaxmat (Lichess): tur natijalari va o'zbek shaxmatchilari partiyalari.
   chessRounds: integer("chess_rounds", { mode: "boolean" }).notNull().default(true),
   chessUzb: integer("chess_uzb", { mode: "boolean" }).notNull().default(true),
+  // MMA: UFC va Octagon turnirlari (1 soat oldin, natijalar) va UFC'da har bir jang natijasi.
+  mmaUfc: integer("mma_ufc", { mode: "boolean" }).notNull().default(true),
+  mmaOctagon: integer("mma_octagon", { mode: "boolean" }).notNull().default(true),
+  mmaFights: integer("mma_fights", { mode: "boolean" }).notNull().default(true),
   // Botni bloklagan — xabar yuborilmaydi (/start bosilsa qayta yoqiladi).
   blocked: integer("blocked", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
@@ -166,6 +170,12 @@ export const csCache = sqliteTable("cs_cache", {
 
 // Bir marta bajariladigan voqealar (shaxmat: "round:…", "game:…", "live:…" — kuzatilgan jonli partiya).
 export const chessEvents = sqliteTable("chess_events", {
+  key: text("key").primaryKey(),
+  createdAt: createdAt(),
+});
+
+// Bir marta bajariladigan MMA voqealari ("soon:…", "fight:…", "end:…").
+export const mmaEvents = sqliteTable("mma_events", {
   key: text("key").primaryKey(),
   createdAt: createdAt(),
 });

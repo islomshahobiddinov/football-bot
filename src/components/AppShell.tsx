@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChessKnight, Crosshair, Settings, Trophy } from "lucide-react";
+import { CalendarDays, ChessKnight, Crosshair, HandFist, Settings, Trophy } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, useApi } from "@/lib/api-client";
@@ -15,6 +15,7 @@ const TABS = [
   { href: "/table", label: "Jadval", icon: Trophy },
   { href: "/cs2", label: "CS2", icon: Crosshair },
   { href: "/chess", label: "Shaxmat", icon: ChessKnight },
+  { href: "/mma", label: "MMA", icon: HandFist },
   { href: "/settings", label: "Sozlamalar", icon: Settings },
 ];
 
