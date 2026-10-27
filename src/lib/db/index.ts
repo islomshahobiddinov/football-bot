@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS users (
   mma_boxing INTEGER NOT NULL DEFAULT 1,
   mma_octagon INTEGER NOT NULL DEFAULT 1,
   mma_fights INTEGER NOT NULL DEFAULT 1,
+  movie_films INTEGER NOT NULL DEFAULT 1,
+  movie_serials INTEGER NOT NULL DEFAULT 1,
   blocked INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
@@ -124,6 +126,22 @@ CREATE TABLE IF NOT EXISTS news (
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
 CREATE INDEX IF NOT EXISTS news_published ON news(published_at);
+CREATE TABLE IF NOT EXISTS movies (
+  id TEXT PRIMARY KEY,
+  source TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  key TEXT NOT NULL,
+  year INTEGER,
+  summary TEXT,
+  poster TEXT,
+  link TEXT NOT NULL,
+  published_at INTEGER NOT NULL,
+  sent INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
+);
+CREATE INDEX IF NOT EXISTS movies_published ON movies(published_at);
+CREATE INDEX IF NOT EXISTS movies_key ON movies(key);
 CREATE TABLE IF NOT EXISTS chess_events (
   key TEXT PRIMARY KEY,
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
@@ -214,6 +232,13 @@ async function migrate() {
   }
   if (!userColumns.rows.some((c) => c.name === "mma_boxing")) {
     await client.execute("ALTER TABLE users ADD COLUMN mma_boxing INTEGER NOT NULL DEFAULT 1");
+  }
+  // Tarjima kinolar keyinroq qo'shildi.
+  if (!userColumns.rows.some((c) => c.name === "movie_films")) {
+    await client.batch([
+      "ALTER TABLE users ADD COLUMN movie_films INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE users ADD COLUMN movie_serials INTEGER NOT NULL DEFAULT 1",
+    ]);
   }
   const csColumns = await client.execute("PRAGMA table_info(cs_matches)");
   if (!csColumns.rows.some((c) => c.name === "maps_sent")) {

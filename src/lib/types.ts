@@ -28,6 +28,9 @@ export type Settings = {
   mmaBoxing: boolean;
   mmaOctagon: boolean;
   mmaFights: boolean;
+  /** Tarjima kinolar: kino va multfilmlar, seriallar. */
+  movieFilms: boolean;
+  movieSerials: boolean;
 };
 
 export type Me = {

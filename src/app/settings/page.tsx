@@ -320,6 +320,26 @@ export default function SettingsPage() {
         </Card>
       </div>
 
+      <div className="space-y-1.5">
+        <SectionTitle>🎬 Tarjima kinolar</SectionTitle>
+        <Card className="py-1">
+          <ul className="divide-y divide-line">
+            <Row
+              title="🎬 Kino va multfilmlar"
+              hint="asilmedia, uzmovi, uzfilms, kinoxit — koʻrish havolasi bilan"
+              checked={s.movieFilms}
+              onChange={(v) => update({ movieFilms: v })}
+            />
+            <Row
+              title="📺 Seriallar"
+              hint="Yangi qoʻshilgan seriallar"
+              checked={s.movieSerials}
+              onChange={(v) => update({ movieSerials: v })}
+            />
+          </ul>
+        </Card>
+      </div>
+
       <FavoritesCard />
       <CsFavoritesCard />
 

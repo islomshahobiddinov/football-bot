@@ -20,6 +20,7 @@ import { fetchRound, fetchStandings, fetchTour, trackedTours, upcomingTours } fr
 import { gameLine, roundLabel, roundStart, standingsBlock, tourDates } from "./chess-messages";
 import { isMmaEventId, mmaEvent, mmaSchedule } from "./mma";
 import { mmaEventText } from "./mma-messages";
+import { latestMovies, movieListText } from "./movies";
 import { latestNews, newsListText } from "./news";
 import { csGroupedLines, csMatchLine, csStandingsBlock, tournamentTitle } from "./cs-messages";
 import {
@@ -529,6 +530,10 @@ function settingsView(user: User): View {
         { text: `${mark(user.mmaFights)} 🥊 Har bir jang natijasi`, callback_data: "ns:mf" },
       ],
       [
+        { text: `${mark(user.movieFilms)} 🎬 Yangi kinolar`, callback_data: "ns:kf" },
+        { text: `${mark(user.movieSerials)} 📺 Yangi seriallar`, callback_data: "ns:ks" },
+      ],
+      [
         { text: "⚽️ Chempionatlar", callback_data: "lgs" },
         { text: "⭐ Jamoalar", callback_data: "tml" },
       ],
@@ -610,6 +615,7 @@ async function onMessage(message: Message) {
           "/mma — UFC, PFL, Octagon va boks: turnirlar, janglar, natijalar",
           "/boks — boks: titul janglari va 🇺🇿 bokschilar",
           "/news — soʻnggi yangiliklar",
+          "/kino — yangi tarjima kinolar va seriallar (koʻrish havolasi bilan)",
           "/leagues — chempionatlarni tanlash",
           "/teams — sevimli jamoalar",
           "/settings — xabarlar sozlamalari",
@@ -654,11 +660,14 @@ async function onMessage(message: Message) {
       return send(user, mmaListView(user, true));
     case "/news":
       return send(user, { text: newsListText(await latestNews(user)) });
+    case "/kino":
+    case "/movies":
+      return send(user, { text: movieListText(await latestMovies(user)) });
   }
 
   await sendMessage(
     user.telegramId,
-    "Buyruqlar: /today, /tomorrow, /live, /results, /table, /cs, /chess, /mma, /boks, /news, /leagues, /teams, /settings",
+    "Buyruqlar: /today, /tomorrow, /live, /results, /table, /cs, /chess, /mma, /boks, /news, /kino, /leagues, /teams, /settings",
     withApp(),
   );
 }
@@ -721,6 +730,8 @@ async function onCallback(query: NonNullable<Update["callback_query"]>) {
           mo: "mmaOctagon",
           mb: "mmaBoxing",
           mf: "mmaFights",
+          kf: "movieFilms",
+          ks: "movieSerials",
         } as const
       )[arg as "soon"];
       if (!field) break;

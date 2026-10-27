@@ -53,6 +53,9 @@ export const users = sqliteTable("users", {
   mmaBoxing: integer("mma_boxing", { mode: "boolean" }).notNull().default(true),
   mmaOctagon: integer("mma_octagon", { mode: "boolean" }).notNull().default(true),
   mmaFights: integer("mma_fights", { mode: "boolean" }).notNull().default(true),
+  // Tarjima kinolar (asilmedia, uzmovi, uzfilms, kinoxit): kino va multfilmlar, seriallar.
+  movieFilms: integer("movie_films", { mode: "boolean" }).notNull().default(true),
+  movieSerials: integer("movie_serials", { mode: "boolean" }).notNull().default(true),
   // Botni bloklagan — xabar yuborilmaydi (/start bosilsa qayta yoqiladi).
   blocked: integer("blocked", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
@@ -212,6 +215,30 @@ export const news = sqliteTable(
   (t) => [index("news_published").on(t.publishedAt)],
 );
 
+// ---- Tarjima kinolar (RSS) ----------------------------------------------------
+
+export const movies = sqliteTable(
+  "movies",
+  {
+    // RSS guid (bo'lmasa — havola).
+    id: text("id").primaryKey(),
+    // Sayt: "asilmedia.org".
+    source: text("source").notNull(),
+    kind: text("kind").$type<"film" | "serial" | "cartoon">().notNull(),
+    // Reklama so'zlarisiz nom ("Mangust / Aybsiz qochoq") va saytlararo takrorni aniqlash kaliti.
+    title: text("title").notNull(),
+    key: text("key").notNull(),
+    year: integer("year"),
+    summary: text("summary"),
+    poster: text("poster"),
+    link: text("link").notNull(),
+    publishedAt: integer("published_at", { mode: "timestamp_ms" }).notNull(),
+    sent: integer("sent", { mode: "boolean" }).notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("movies_published").on(t.publishedAt), index("movies_key").on(t.key)],
+);
+
 export type StandingRow = {
   position: number;
   teamId: number;
@@ -237,3 +264,4 @@ export type Match = typeof matches.$inferSelect;
 export type CsMatch = typeof csMatches.$inferSelect;
 export type CsTeam = typeof csTeams.$inferSelect;
 export type News = typeof news.$inferSelect;
+export type Movie = typeof movies.$inferSelect;

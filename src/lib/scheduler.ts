@@ -3,10 +3,11 @@ import { refreshCs } from "./cs";
 import { runCsNotifications } from "./cs-notifications";
 import { refreshMatches } from "./matches";
 import { runMma } from "./mma";
+import { runMovies } from "./movies";
 import { runNews } from "./news";
 import { runNotifications } from "./notifications";
 
-/** Bitta qadam: futbol va CS2 o'yinlarini yangilash, so'ng xabarlar, shaxmat, MMA va yangiliklar. */
+/** Bitta qadam: futbol va CS2 o'yinlarini yangilash, so'ng xabarlar, yangiliklar, kinolar, shaxmat va MMA. */
 export async function runTick(): Promise<number> {
   try {
     await refreshMatches();
@@ -35,6 +36,11 @@ export async function runTick(): Promise<number> {
     sent += await runNews();
   } catch (err) {
     console.error("Yangiliklar xatosi:", err);
+  }
+  try {
+    sent += await runMovies();
+  } catch (err) {
+    console.error("Kinolar xatosi:", err);
   }
   try {
     sent += await runChess();

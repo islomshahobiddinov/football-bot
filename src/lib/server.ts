@@ -95,5 +95,7 @@ export function settingsOf(user: User) {
     mmaBoxing: user.mmaBoxing,
     mmaOctagon: user.mmaOctagon,
     mmaFights: user.mmaFights,
+    movieFilms: user.movieFilms,
+    movieSerials: user.movieSerials,
   };
 }

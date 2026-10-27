@@ -6,7 +6,8 @@ export function escapeHtml(s: string): string {
 
 export type InlineButton =
   | { text: string; callback_data: string }
-  | { text: string; web_app: { url: string } };
+  | { text: string; web_app: { url: string } }
+  | { text: string; url: string };
 export type InlineKeyboard = InlineButton[][];
 
 type TgResponse<T> = { ok: boolean; result?: T; description?: string; error_code?: number };
@@ -99,6 +100,37 @@ export async function sendNews(chatId: string | number, html: string, url: strin
   return res.error_code === 403 ? "blocked" : "error";
 }
 
+/**
+ * Yangi kino: poster rasmi va izoh (caption) bilan, "Ko'rish" tugmalari ostida. Rasm yuborilmasa
+ * (webp, sayt rasmni bermasa) — oddiy xabar, sahifa ko'rinishi (preview) bilan.
+ */
+export async function sendMovie(
+  chatId: string | number,
+  html: string,
+  poster: string | null,
+  url: string,
+  keyboard: InlineKeyboard,
+): Promise<"ok" | "blocked" | "error"> {
+  // Telegram'da rasm izohi 1024 belgigacha.
+  if (poster && html.length <= 1024) {
+    const res = await tgCall("sendPhoto", {
+      chat_id: chatId,
+      photo: poster,
+      caption: html,
+      parse_mode: "HTML",
+      reply_markup: { inline_keyboard: keyboard },
+    });
+    if (res.ok) return "ok";
+    if (res.error_code === 403) return "blocked";
+  }
+  const res = await tgCall("sendMessage", {
+    ...messageBody(chatId, html, keyboard),
+    link_preview_options: poster ? { url: poster, prefer_large_media: true, show_above_text: true } : { url },
+  });
+  if (res.ok) return "ok";
+  return res.error_code === 403 ? "blocked" : "error";
+}
+
 /** sendNotification kabi, lekin xabar id'sini ham qaytaradi (keyinroq tahrirlash uchun). */
 export async function sendTrackedNotification(
   chatId: string | number,
@@ -141,6 +173,7 @@ export const BOT_COMMANDS = [
   { command: "mma", description: "MMA: UFC, PFL va Octagon turnirlari, natijalar" },
   { command: "boks", description: "Boks: titul janglari va oʻzbek bokschilari" },
   { command: "news", description: "Soʻnggi yangiliklar" },
+  { command: "kino", description: "Yangi tarjima kinolar va seriallar" },
   { command: "leagues", description: "Qaysi chempionatlarni kuzatish" },
   { command: "teams", description: "Sevimli jamoalar" },
   { command: "settings", description: "Xabarlar sozlamalari" },

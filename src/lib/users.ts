@@ -70,6 +70,8 @@ export type SettingsPatch = Partial<
     | "mmaBoxing"
     | "mmaOctagon"
     | "mmaFights"
+    | "movieFilms"
+    | "movieSerials"
   >
 >;
 
