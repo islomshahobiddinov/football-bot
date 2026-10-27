@@ -2,7 +2,6 @@
 
 import { Star } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   bestOfLabel,
   CS_TIER_INFO,
@@ -15,33 +14,17 @@ import {
 } from "@/lib/format";
 import type { CsMatch, CsTeamRef } from "@/lib/types";
 import { Crest } from "./Crest";
+import { RouteTabs } from "./ui";
 
 /** CS2 bo'limi ichidagi almashtirgich: O'yinlar | Turnirlar. */
 export function CsTabs() {
-  const pathname = usePathname();
-  const tabs = [
-    { href: "/cs2", label: "O'yinlar" },
-    { href: "/cs2/tournaments", label: "Turnirlar" },
-  ];
   return (
-    <nav className="grid grid-flow-col auto-cols-fr gap-1 rounded-lg bg-line/70 p-1">
-      {tabs.map((t) => {
-        const active = pathname === t.href;
-        return (
-          <Link
-            key={t.href}
-            href={t.href}
-            replace
-            aria-current={active ? "page" : undefined}
-            className={`flex h-8 items-center justify-center rounded-md text-sm font-medium transition-colors ${
-              active ? "bg-section text-fg shadow-sm" : "text-hint"
-            }`}
-          >
-            {t.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <RouteTabs
+      tabs={[
+        { href: "/cs2", label: "O'yinlar" },
+        { href: "/cs2/tournaments", label: "Turnirlar" },
+      ]}
+    />
   );
 }
 

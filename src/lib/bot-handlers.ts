@@ -662,7 +662,7 @@ async function onMessage(message: Message) {
       return send(user, { text: newsListText(await latestNews(user)) });
     case "/kino":
     case "/movies":
-      return send(user, { text: movieListText(await latestMovies(user)) });
+      return send(user, { text: movieListText(await latestMovies(user)), keyboard: withApp([], "/kino") });
   }
 
   await sendMessage(

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
 import { DayStrip } from "@/components/DayStrip";
-import { Card, Chips, Empty, ErrorText, PageHeader, SectionTitle, Spinner } from "@/components/ui";
+import { Card, Chips, Empty, ErrorText, FootballTabs, PageHeader, SectionTitle, Spinner } from "@/components/ui";
 import { useApi } from "@/lib/api-client";
 import {
   countryFlag,
@@ -107,7 +107,8 @@ export default function MatchesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="O'yinlar" subtitle="Top-5 chempionat va Chempionlar ligasi · Toshkent vaqti" />
+      <PageHeader title="Futbol" subtitle="Top-5 chempionat va Chempionlar ligasi · Toshkent vaqti" />
+      <FootballTabs />
       <DayStrip value={day} onChange={setDay} />
       <Chips options={LEAGUE_FILTERS} value={league} onChange={setLeague} />
 

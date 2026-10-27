@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChessKnight, Crosshair, HandFist, Settings, Trophy } from "lucide-react";
+import { ChessKnight, Clapperboard, Crosshair, Goal, HandFist } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, useApi } from "@/lib/api-client";
@@ -10,17 +10,18 @@ import { BottomNav } from "./BottomNav";
 import { OnlyTelegram } from "./OnlyTelegram";
 import { Button, ErrorText, Spinner } from "./ui";
 
+// Pastki menyu — faqat bo'limlar. Jadval — Futbol ichida (O'yinlar | Jadval),
+// sozlamalar — sarlavhadagi ⚙️ tugmasi (Telegram'ning "Orqaga" tugmasi bilan qaytiladi).
 const TABS = [
-  { href: "/", label: "O'yinlar", icon: CalendarDays },
-  { href: "/table", label: "Jadval", icon: Trophy },
+  { href: "/", label: "Futbol", icon: Goal, match: ["/table"] },
   { href: "/cs2", label: "CS2", icon: Crosshair },
   { href: "/chess", label: "Shaxmat", icon: ChessKnight },
   { href: "/mma", label: "Janglar", icon: HandFist },
-  { href: "/settings", label: "Sozlamalar", icon: Settings },
+  { href: "/kino", label: "Kino", icon: Clapperboard },
 ];
 
-// CS2 bo'limining ikkinchi asosiy sahifasi: "Orqaga" tugmasi kerak emas.
-const ROOTS = [...TABS.map((t) => t.href), "/cs2/tournaments"];
+// Bo'limlarning ikkinchi asosiy sahifalari: "Orqaga" tugmasi kerak emas.
+const ROOTS = [...TABS.map((t) => t.href), "/table", "/cs2/tournaments"];
 
 type MeContextValue = {
   me: Me;
@@ -170,7 +171,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           href: tab.href,
           label: tab.label,
           icon: tab.icon,
-          active: tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href),
+          active:
+            (tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href)) ||
+            !!tab.match?.some((p) => pathname.startsWith(p)),
         }))}
       />
     </MeContext.Provider>

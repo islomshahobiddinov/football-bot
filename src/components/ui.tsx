@@ -1,6 +1,8 @@
 "use client";
 
-import { Loader2, Search, type LucideIcon } from "lucide-react";
+import { Loader2, Search, Settings, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -20,7 +22,7 @@ export function Card({
   );
 }
 
-/** Sahifa sarlavhasi va o'ng tomonda ixtiyoriy amal. */
+/** Sahifa sarlavhasi; o'ng tomonda ixtiyoriy amal va sozlamalar tugmasi (pastki menyuda yo'q). */
 export function PageHeader({
   title,
   subtitle,
@@ -30,14 +32,64 @@ export function PageHeader({
   subtitle?: ReactNode;
   action?: ReactNode;
 }) {
+  const pathname = usePathname();
   return (
     <header className="flex items-center justify-between gap-3 pb-1">
       <div className="min-w-0">
         <h1 className="truncate text-xl font-semibold">{title}</h1>
         {subtitle && <p className="text-sm text-hint">{subtitle}</p>}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      <div className="flex shrink-0 items-center gap-1">
+        {action}
+        {pathname !== "/settings" && (
+          <Link
+            href="/settings"
+            aria-label="Sozlamalar"
+            title="Sozlamalar"
+            className="inline-flex size-9 items-center justify-center rounded-lg text-hint transition-opacity active:opacity-60"
+          >
+            <Settings className="size-5" strokeWidth={1.75} aria-hidden />
+          </Link>
+        )}
+      </div>
     </header>
+  );
+}
+
+/** Bo'lim ichidagi sahifalar orasida almashtirgich (masalan, O'yinlar | Jadval). */
+export function RouteTabs({ tabs }: { tabs: readonly { href: string; label: string }[] }) {
+  const pathname = usePathname();
+  return (
+    <nav className="grid grid-flow-col auto-cols-fr gap-1 rounded-lg bg-line/70 p-1">
+      {tabs.map((t) => {
+        const active = pathname === t.href;
+        return (
+          <Link
+            key={t.href}
+            href={t.href}
+            replace
+            aria-current={active ? "page" : undefined}
+            className={`flex h-8 items-center justify-center rounded-md text-sm font-medium transition-colors ${
+              active ? "bg-section text-fg shadow-sm" : "text-hint"
+            }`}
+          >
+            {t.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Futbol bo'limi: O'yinlar | Jadval. */
+export function FootballTabs() {
+  return (
+    <RouteTabs
+      tabs={[
+        { href: "/", label: "O'yinlar" },
+        { href: "/table", label: "Jadval" },
+      ]}
+    />
   );
 }
 

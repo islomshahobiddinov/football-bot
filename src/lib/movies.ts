@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gt, inArray, notInArray } from "drizzle-orm";
 import { escapeHtml, sendMovie, type InlineKeyboard } from "./bot";
 import { db, ensureSchema, kv, movies, users, type Movie, type User } from "./db";
 import { formatDay } from "./format";
+import type { MovieItem } from "./types";
 import { ownerTelegramId } from "./users";
 
 const MINUTE = 60_000;
@@ -232,6 +233,27 @@ export async function latestMovies(user: User, limit = 12) {
     .limit(limit * 3);
   const seen = new Set<string>();
   return rows.filter((m) => !seen.has(m.key) && seen.add(m.key)).slice(0, limit);
+}
+
+/** Mini App uchun: so'nggi kinolar, bir xil kino saytlari bitta kartochkada (yangilari birinchi). */
+export async function movieFeed(limit = 60): Promise<MovieItem[]> {
+  await ensureSchema();
+  const rows = await db.select().from(movies).orderBy(desc(movies.publishedAt)).limit(limit * 3);
+  const byKey = new Map<string, Movie[]>();
+  for (const m of rows) byKey.set(m.key, [...(byKey.get(m.key) ?? []), m]);
+  return [...byKey.values()].slice(0, limit).map((group) => {
+    const main = group.find((m) => m.poster && m.summary) ?? group.find((m) => m.poster) ?? group[0];
+    return {
+      key: main.key,
+      title: main.title,
+      year: main.year ?? group.find((m) => m.year)?.year ?? null,
+      kind: main.kind,
+      summary: main.summary ?? group.find((m) => m.summary)?.summary ?? null,
+      poster: main.poster,
+      publishedAt: group[group.length - 1].publishedAt.toISOString(),
+      sources: group.map((m) => ({ source: m.source, link: m.link })),
+    };
+  });
 }
 
 /** /kino ro'yxati: har bir kino — havolali nom, sayt va sana. */

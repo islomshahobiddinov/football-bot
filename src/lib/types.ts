@@ -258,3 +258,16 @@ export type MmaEvent = MmaEventSummary & {
   /** Asosiy jang birinchi. */
   fights: MmaFight[];
 };
+
+/** Tarjima kino: bir xil kino bir nechta saytda bo'lsa — bitta yozuv, har sayt uchun havola. */
+export type MovieItem = {
+  key: string;
+  title: string;
+  year: number | null;
+  kind: "film" | "serial" | "cartoon";
+  summary: string | null;
+  poster: string | null;
+  /** Birinchi chiqqan sayt vaqti (ISO). */
+  publishedAt: string;
+  sources: { source: string; link: string }[];
+};

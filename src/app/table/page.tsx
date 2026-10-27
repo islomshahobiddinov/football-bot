@@ -4,7 +4,7 @@ import { Star } from "lucide-react";
 import { Fragment, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
-import { Card, Chips, Empty, ErrorText, PageHeader, Spinner } from "@/components/ui";
+import { Card, Chips, Empty, ErrorText, FootballTabs, PageHeader, Spinner } from "@/components/ui";
 import { useApi } from "@/lib/api-client";
 import { formatTime, LEAGUE_CODES, LEAGUE_INFO, type LeagueCode } from "@/lib/format";
 import type { StandingRow } from "@/lib/types";
@@ -35,9 +35,10 @@ export default function TablePage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Turnir jadvali"
-        subtitle={data ? `Yangilangan: ${formatTime(data.fetchedAt)}` : LEAGUE_INFO[league].name}
+        title="Futbol"
+        subtitle={data ? `Turnir jadvali · yangilangan: ${formatTime(data.fetchedAt)}` : LEAGUE_INFO[league].name}
       />
+      <FootballTabs />
       <Chips options={LEAGUE_OPTIONS} value={league} onChange={setLeague} />
       <ErrorText>{error ?? actionError}</ErrorText>
 
