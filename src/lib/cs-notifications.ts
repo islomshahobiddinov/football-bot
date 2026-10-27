@@ -2,6 +2,7 @@ import { and, eq, gte, like, lte, or } from "drizzle-orm";
 import { appButton, editMessage, sendTrackedNotification, type InlineKeyboard } from "./bot";
 import { csMapInfo, mapNamesEnabled, type MapInfo } from "./cs-maps";
 import {
+  csEditedText,
   csMapEndText,
   csMapStartText,
   csMatchEndText,
@@ -244,7 +245,10 @@ function roundsMissing(m: CsMatch, info: Map<number, MapInfo>, position: number 
   return positions.some((p) => !info.get(p)?.rounds);
 }
 
-/** Raundlarsiz yuborilgan xabarlarni hisob kelgach yangilaydi. */
+/**
+ * Raundlarsiz yuborilgan xabarlarni hisob kelgach yangilaydi va asl xabarga javob yuboradi —
+ * Telegram tahrir haqida bildirishnoma bermaydi.
+ */
 async function completePendingEdits(
   mapInfo: (m: CsMatch) => Promise<Map<number, MapInfo>>,
   keyboard: InlineKeyboard | undefined,
@@ -262,7 +266,11 @@ async function completePendingEdits(
     const info = await mapInfo(m);
     if (roundsMissing(m, info, p.position)) continue;
     const text = p.position === null ? csMatchEndText(m, user, info) : csMapEndText(m, p.position, user, info);
-    await editMessage(p.chatId, p.messageId, text, keyboard);
+    const edited = await editMessage(p.chatId, p.messageId, text, keyboard);
     await drop();
+    if (edited && !user.blocked) {
+      const { status } = await sendTrackedNotification(p.chatId, csEditedText(m, p.position, user, info), undefined, p.messageId);
+      if (status === "blocked") await db.update(users).set({ blocked: true }).where(eq(users.id, user.id));
+    }
   }
 }

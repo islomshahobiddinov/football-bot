@@ -131,13 +131,20 @@ export async function sendMovie(
   return res.error_code === 403 ? "blocked" : "error";
 }
 
-/** sendNotification kabi, lekin xabar id'sini ham qaytaradi (keyinroq tahrirlash uchun). */
+/**
+ * sendNotification kabi, lekin xabar id'sini ham qaytaradi (keyinroq tahrirlash uchun).
+ * `replyTo` — shu xabarga javob sifatida (asl xabar o'chirilgan bo'lsa ham yuboriladi).
+ */
 export async function sendTrackedNotification(
   chatId: string | number,
   html: string,
   keyboard?: InlineKeyboard,
+  replyTo?: number,
 ): Promise<{ status: "ok" | "blocked" | "error"; messageId: number | null }> {
-  const res = await tgCall<{ message_id: number }>("sendMessage", messageBody(chatId, html, keyboard));
+  const res = await tgCall<{ message_id: number }>("sendMessage", {
+    ...messageBody(chatId, html, keyboard),
+    reply_parameters: replyTo ? { message_id: replyTo, allow_sending_without_reply: true } : undefined,
+  });
   if (res.ok) return { status: "ok", messageId: res.result?.message_id ?? null };
   return { status: res.error_code === 403 ? "blocked" : "error", messageId: null };
 }

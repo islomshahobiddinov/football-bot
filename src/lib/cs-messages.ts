@@ -142,6 +142,16 @@ export function csMatchEndText(m: CsMatch, user: User, info?: Map<number, MapInf
   return lines.join("\n");
 }
 
+/**
+ * Xabar tahrirlangani haqida (Telegram tahrirda bildirishnoma bermaydi): asl xabarga javob sifatida
+ * yangi qo'shilgan raundlar. `position` — bitta xarita, null — o'yinning barcha xaritalari.
+ */
+export function csEditedText(m: CsMatch, position: number | null, user: User, info?: Map<number, MapInfo>): string {
+  const [t1, t2] = teams(m, user.csFavorites);
+  const maps = mapLines(m, info).filter((_, i) => position === null || finishedMaps(m)[i].position === position);
+  return ["✏️ <b>CS2 · Natija yangilandi</b> — raundlar hisobi", `${t1} – ${t2}`, "", ...maps].join("\n");
+}
+
 /** G'olibi aniq tugagan xaritalar, tartib bo'yicha. */
 export function finishedMaps(m: Pick<CsMatch, "games">) {
   return m.games
