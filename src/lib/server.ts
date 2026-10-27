@@ -97,5 +97,6 @@ export function settingsOf(user: User) {
     mmaFights: user.mmaFights,
     movieFilms: user.movieFilms,
     movieSerials: user.movieSerials,
+    youtubeShorts: user.youtubeShorts,
   };
 }

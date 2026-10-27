@@ -56,6 +56,8 @@ export const users = sqliteTable("users", {
   // Tarjima kinolar (asilmedia, uzmovi, uzfilms, kinoxit): kino va multfilmlar, seriallar.
   movieFilms: integer("movie_films", { mode: "boolean" }).notNull().default(true),
   movieSerials: integer("movie_serials", { mode: "boolean" }).notNull().default(true),
+  // YouTube: qo'shilgan kanallarning Shorts videolari ham (oddiy videolar — har doim).
+  youtubeShorts: integer("youtube_shorts", { mode: "boolean" }).notNull().default(false),
   // Botni bloklagan — xabar yuborilmaydi (/start bosilsa qayta yoqiladi).
   blocked: integer("blocked", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
@@ -239,6 +241,34 @@ export const movies = sqliteTable(
   (t) => [index("movies_published").on(t.publishedAt), index("movies_key").on(t.key)],
 );
 
+// ---- YouTube kanallar (RSS) ---------------------------------------------------
+
+// Mini App'da qo'shilgan kanallar.
+export const youtubeChannels = sqliteTable("youtube_channels", {
+  // Kanal id: "UCX6OQ3DkcsbYNE6H8uQQuVA".
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  avatar: text("avatar"),
+  createdAt: createdAt(),
+});
+
+export const youtubeVideos = sqliteTable(
+  "youtube_videos",
+  {
+    // Video id: "dQw4w9WgXcQ".
+    id: text("id").primaryKey(),
+    channelId: text("channel_id").notNull(),
+    title: text("title").notNull(),
+    link: text("link").notNull(),
+    thumbnail: text("thumbnail"),
+    short: integer("short", { mode: "boolean" }).notNull().default(false),
+    publishedAt: integer("published_at", { mode: "timestamp_ms" }).notNull(),
+    sent: integer("sent", { mode: "boolean" }).notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("youtube_videos_channel").on(t.channelId)],
+);
+
 export type StandingRow = {
   position: number;
   teamId: number;
@@ -265,3 +295,5 @@ export type CsMatch = typeof csMatches.$inferSelect;
 export type CsTeam = typeof csTeams.$inferSelect;
 export type News = typeof news.$inferSelect;
 export type Movie = typeof movies.$inferSelect;
+export type YoutubeChannel = typeof youtubeChannels.$inferSelect;
+export type YoutubeVideo = typeof youtubeVideos.$inferSelect;

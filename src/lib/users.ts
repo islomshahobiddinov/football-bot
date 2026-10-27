@@ -72,6 +72,7 @@ export type SettingsPatch = Partial<
     | "mmaFights"
     | "movieFilms"
     | "movieSerials"
+    | "youtubeShorts"
   >
 >;
 

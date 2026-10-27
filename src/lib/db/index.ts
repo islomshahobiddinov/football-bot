@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS users (
   mma_fights INTEGER NOT NULL DEFAULT 1,
   movie_films INTEGER NOT NULL DEFAULT 1,
   movie_serials INTEGER NOT NULL DEFAULT 1,
+  youtube_shorts INTEGER NOT NULL DEFAULT 0,
   blocked INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
@@ -142,6 +143,24 @@ CREATE TABLE IF NOT EXISTS movies (
 );
 CREATE INDEX IF NOT EXISTS movies_published ON movies(published_at);
 CREATE INDEX IF NOT EXISTS movies_key ON movies(key);
+CREATE TABLE IF NOT EXISTS youtube_channels (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  avatar TEXT,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
+);
+CREATE TABLE IF NOT EXISTS youtube_videos (
+  id TEXT PRIMARY KEY,
+  channel_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  link TEXT NOT NULL,
+  thumbnail TEXT,
+  short INTEGER NOT NULL DEFAULT 0,
+  published_at INTEGER NOT NULL,
+  sent INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
+);
+CREATE INDEX IF NOT EXISTS youtube_videos_channel ON youtube_videos(channel_id);
 CREATE TABLE IF NOT EXISTS chess_events (
   key TEXT PRIMARY KEY,
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
@@ -239,6 +258,10 @@ async function migrate() {
       "ALTER TABLE users ADD COLUMN movie_films INTEGER NOT NULL DEFAULT 1",
       "ALTER TABLE users ADD COLUMN movie_serials INTEGER NOT NULL DEFAULT 1",
     ]);
+  }
+  // YouTube keyinroq qo'shildi.
+  if (!userColumns.rows.some((c) => c.name === "youtube_shorts")) {
+    await client.execute("ALTER TABLE users ADD COLUMN youtube_shorts INTEGER NOT NULL DEFAULT 0");
   }
   const csColumns = await client.execute("PRAGMA table_info(cs_matches)");
   if (!csColumns.rows.some((c) => c.name === "maps_sent")) {

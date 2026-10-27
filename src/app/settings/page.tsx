@@ -1,14 +1,14 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
-import { Card, ErrorText, IconButton, PageHeader, SectionTitle } from "@/components/ui";
-import { useApi } from "@/lib/api-client";
+import { Button, Card, ErrorText, IconButton, PageHeader, SectionTitle } from "@/components/ui";
+import { api, useApi } from "@/lib/api-client";
 import { CS_TIER_INFO, CS_TIERS, LEAGUE_CODES, leagueLabel, type CsTier } from "@/lib/format";
-import type { CsTeamRef, Settings, Team } from "@/lib/types";
+import type { CsTeamRef, Settings, Team, YoutubeChannelItem } from "@/lib/types";
 
 function Switch({
   checked,
@@ -134,6 +134,95 @@ function CsFavoritesCard() {
           </p>
         )}
       </Card>
+    </div>
+  );
+}
+
+function YoutubeCard() {
+  const { me, updateSettings } = useMe();
+  const { data, setData, error: loadError } = useApi<{ channels: YoutubeChannelItem[] }>("/api/youtube");
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const channels = data?.channels ?? [];
+
+  async function change(method: "POST" | "DELETE", body: { url: string } | { id: string }) {
+    setBusy(true);
+    setError(null);
+    try {
+      setData(await api<{ channels: YoutubeChannelItem[] }>("/api/youtube", { method, body }));
+      if (method === "POST") setUrl("");
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <SectionTitle count={channels.length}>▶️ YouTube kanallar</SectionTitle>
+      <Card className="space-y-2 py-3">
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (url.trim()) void change("POST", { url });
+          }}
+        >
+          <input
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="youtube.com/@kanal yoki @kanal"
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-transparent px-3 text-fg outline-none transition-colors placeholder:text-hint/50 focus:border-hint"
+          />
+          <Button type="submit" icon={Plus} loading={busy} disabled={!url.trim()}>
+            Qoʻshish
+          </Button>
+        </form>
+        <ErrorText>{error ?? loadError}</ErrorText>
+        {channels.length ? (
+          <ul className="divide-y divide-line">
+            {channels.map((c) => (
+              <li key={c.id} className="flex items-center gap-2 py-1.5">
+                <Crest src={c.avatar} size={28} />
+                <a
+                  href={`https://www.youtube.com/channel/${c.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-w-0 flex-1 truncate active:opacity-60"
+                >
+                  {c.title}
+                </a>
+                <IconButton
+                  icon={X}
+                  label="Olib tashlash"
+                  disabled={busy}
+                  onClick={() => void change("DELETE", { id: c.id })}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-hint">
+            Kanal havolasini yoki undagi istalgan video havolasini qoʻying — yangi video chiqishi bilan xabar keladi.
+          </p>
+        )}
+      </Card>
+      <Card className="py-1">
+        <ul>
+          <Row
+            title="📱 Shorts ham"
+            hint="Qisqa videolar haqida ham xabar"
+            checked={me.settings.youtubeShorts}
+            onChange={(v) => updateSettings({ youtubeShorts: v }).catch((err: Error) => setError(err.message))}
+          />
+        </ul>
+      </Card>
+      <p className="px-1 text-xs text-hint">Kanallar 10 daqiqada bir tekshiriladi.</p>
     </div>
   );
 }
@@ -340,6 +429,7 @@ export default function SettingsPage() {
         </Card>
       </div>
 
+      <YoutubeCard />
       <FavoritesCard />
       <CsFavoritesCard />
 

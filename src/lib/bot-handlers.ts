@@ -533,6 +533,7 @@ function settingsView(user: User): View {
         { text: `${mark(user.movieFilms)} 🎬 Yangi kinolar`, callback_data: "ns:kf" },
         { text: `${mark(user.movieSerials)} 📺 Yangi seriallar`, callback_data: "ns:ks" },
       ],
+      [{ text: `${mark(user.youtubeShorts)} ▶️ YouTube Shorts`, callback_data: "ns:ys" }],
       [
         { text: "⚽️ Chempionatlar", callback_data: "lgs" },
         { text: "⭐ Jamoalar", callback_data: "tml" },
@@ -732,6 +733,7 @@ async function onCallback(query: NonNullable<Update["callback_query"]>) {
           mf: "mmaFights",
           kf: "movieFilms",
           ks: "movieSerials",
+          ys: "youtubeShorts",
         } as const
       )[arg as "soon"];
       if (!field) break;

@@ -6,8 +6,9 @@ import { runMma } from "./mma";
 import { runMovies } from "./movies";
 import { runNews } from "./news";
 import { runNotifications } from "./notifications";
+import { runYoutube } from "./youtube";
 
-/** Bitta qadam: futbol va CS2 o'yinlarini yangilash, so'ng xabarlar, yangiliklar, kinolar, shaxmat va MMA. */
+/** Bitta qadam: futbol va CS2 o'yinlarini yangilash, so'ng xabarlar, yangiliklar, kinolar, YouTube, shaxmat va MMA. */
 export async function runTick(): Promise<number> {
   try {
     await refreshMatches();
@@ -41,6 +42,11 @@ export async function runTick(): Promise<number> {
     sent += await runMovies();
   } catch (err) {
     console.error("Kinolar xatosi:", err);
+  }
+  try {
+    sent += await runYoutube();
+  } catch (err) {
+    console.error("YouTube xatosi:", err);
   }
   try {
     sent += await runChess();

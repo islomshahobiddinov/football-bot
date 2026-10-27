@@ -31,6 +31,8 @@ export type Settings = {
   /** Tarjima kinolar: kino va multfilmlar, seriallar. */
   movieFilms: boolean;
   movieSerials: boolean;
+  /** YouTube: kanallarning Shorts videolari ham. */
+  youtubeShorts: boolean;
 };
 
 export type Me = {
@@ -270,4 +272,11 @@ export type MovieItem = {
   /** Birinchi chiqqan sayt vaqti (ISO). */
   publishedAt: string;
   sources: { source: string; link: string }[];
+};
+
+/** Mini App'da qo'shilgan YouTube kanal. */
+export type YoutubeChannelItem = {
+  id: string;
+  title: string;
+  avatar: string | null;
 };
