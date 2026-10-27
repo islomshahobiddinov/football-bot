@@ -257,7 +257,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="space-y-1.5">
-        <SectionTitle>🥊 MMA</SectionTitle>
+        <SectionTitle>🥊 MMA va boks</SectionTitle>
         <Card className="py-1">
           <ul className="divide-y divide-line">
             <Row
@@ -267,14 +267,26 @@ export default function SettingsPage() {
               onChange={(v) => update({ mmaUfc: v })}
             />
             <Row
+              title="PFL"
+              hint="1 soat oldin (asosiy kard) va turnir yakunlanganda — barcha natijalar"
+              checked={s.mmaPfl}
+              onChange={(v) => update({ mmaPfl: v })}
+            />
+            <Row
+              title="Boks"
+              hint="Titul janglari, 🇺🇿 oʻzbek bokschilari va yirik turnirlar: 1 soat oldin va natijalar"
+              checked={s.mmaBoxing}
+              onChange={(v) => update({ mmaBoxing: v })}
+            />
+            <Row
               title="Octagon"
               hint="1 soat oldin va natijalar saytga kiritilganda (odatda bir necha kun keyin)"
               checked={s.mmaOctagon}
               onChange={(v) => update({ mmaOctagon: v })}
             />
             <Row
-              title="🥊 UFC: har bir jang"
-              hint="Asosiy kard va 🇺🇿 oʻzbek jangchilari janglari tugashi bilan"
+              title="🥊 Har bir jang natijasi"
+              hint="UFC/PFL asosiy kard va 🇺🇿 oʻzbek jangchilari (boksda ham) janglari tugashi bilan"
               checked={s.mmaFights}
               onChange={(v) => update({ mmaFights: v })}
             />

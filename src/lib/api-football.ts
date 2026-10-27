@@ -5,7 +5,7 @@ import type { League, Match } from "./db";
 // football-data.org bepul tarifida ular yo'q. Bepul tarif: kuniga 100 ta so'rov.
 const BASE = "https://v3.football.api-sports.io";
 
-const LEAGUE_IDS: Record<League, number> = { PL: 39, PD: 140, SA: 135, BL1: 78, FL1: 61, CL: 2 };
+const LEAGUE_IDS: Record<League, number> = { PL: 39, PD: 140, SA: 135, BL1: 78, FL1: 61, CL: 2, EL: 3, ECL: 848, ACL: 17 };
 
 type AfTeam = { id: number; name: string };
 

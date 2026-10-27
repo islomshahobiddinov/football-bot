@@ -86,6 +86,14 @@ export async function fetchMatches(leagues: readonly League[], from: Date, to: D
   return data.matches;
 }
 
+/** Turnir jamoalari davlati bilan (area — "Portugal"). */
+export async function fetchCompetitionTeams(league: League) {
+  const data = await get<{ teams: (ApiTeam & { area?: { name?: string | null } | null })[] }>(
+    `/competitions/${league}/teams`,
+  );
+  return data.teams;
+}
+
 export async function fetchStandings(league: League) {
   const data = await get<{ standings: ApiStanding[] }>(`/competitions/${league}/standings`);
   return data.standings.find((s) => s.type === "TOTAL") ?? data.standings[0] ?? null;

@@ -7,7 +7,13 @@ export function PromoBadge({ promo }: { promo: MmaPromo }) {
   return (
     <span
       className={`inline-flex h-5 shrink-0 items-center rounded px-1.5 text-[11px] font-semibold ${
-        promo === "ufc" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"
+        promo === "ufc"
+          ? "bg-red-100 text-red-800"
+          : promo === "pfl"
+            ? "bg-sky-100 text-sky-800"
+            : promo === "boxing"
+              ? "bg-emerald-100 text-emerald-800"
+              : "bg-amber-100 text-amber-800"
       }`}
     >
       {MMA_PROMO_INFO[promo].name}

@@ -1,7 +1,7 @@
 "use client";
 
 import { Star } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
 import { Card, Chips, Empty, ErrorText, PageHeader, Spinner } from "@/components/ui";
@@ -57,36 +57,47 @@ export default function TablePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {data.table.map((r) => {
+              {data.table.map((r, i) => {
                 const fav = favorites.includes(r.teamId);
                 const gd = r.goalsFor - r.goalsAgainst;
+                // Guruhlar bo'lsa (AFC: Sharq / G'arb zonasi) — har birining boshida sarlavha.
+                const groupStart = r.group && r.group !== data.table[i - 1]?.group;
                 return (
-                  <tr key={r.teamId} className={fav ? "bg-amber-50" : undefined}>
-                    <td className="py-2 text-center text-hint tabular-nums">{r.position}</td>
-                    <td className="py-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Crest src={r.crest} size={18} />
-                        <span className={`truncate ${fav ? "font-semibold" : ""}`}>{r.shortName}</span>
-                      </div>
-                    </td>
-                    <td className="py-2 text-center tabular-nums">{r.played}</td>
-                    <td className="py-2 text-center text-hint tabular-nums">{gd > 0 ? `+${gd}` : gd}</td>
-                    <td className="py-2 text-center font-semibold tabular-nums">{r.points}</td>
-                    <td className="py-1 text-center">
-                      <button
-                        type="button"
-                        onClick={() => star(r.teamId)}
-                        aria-pressed={fav}
-                        aria-label={fav ? "Sevimlilardan olib tashlash" : "Sevimlilarga qo'shish"}
-                        className="inline-flex size-8 items-center justify-center rounded-lg active:opacity-60"
-                      >
-                        <Star
-                          className={`size-4 ${fav ? "fill-amber-400 text-amber-400" : "text-hint/50"}`}
-                          aria-hidden
-                        />
-                      </button>
-                    </td>
-                  </tr>
+                  <Fragment key={r.teamId}>
+                    {groupStart && (
+                      <tr>
+                        <td colSpan={6} className="px-1 pt-3 pb-1.5 text-xs font-medium text-hint">
+                          {r.group}
+                        </td>
+                      </tr>
+                    )}
+                    <tr className={fav ? "bg-amber-50" : undefined}>
+                      <td className="py-2 text-center text-hint tabular-nums">{r.position}</td>
+                      <td className="py-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Crest src={r.crest} size={18} />
+                          <span className={`truncate ${fav ? "font-semibold" : ""}`}>{r.shortName}</span>
+                        </div>
+                      </td>
+                      <td className="py-2 text-center tabular-nums">{r.played}</td>
+                      <td className="py-2 text-center text-hint tabular-nums">{gd > 0 ? `+${gd}` : gd}</td>
+                      <td className="py-2 text-center font-semibold tabular-nums">{r.points}</td>
+                      <td className="py-1 text-center">
+                        <button
+                          type="button"
+                          onClick={() => star(r.teamId)}
+                          aria-pressed={fav}
+                          aria-label={fav ? "Sevimlilardan olib tashlash" : "Sevimlilarga qo'shish"}
+                          className="inline-flex size-8 items-center justify-center rounded-lg active:opacity-60"
+                        >
+                          <Star
+                            className={`size-4 ${fav ? "fill-amber-400 text-amber-400" : "text-hint/50"}`}
+                            aria-hidden
+                          />
+                        </button>
+                      </td>
+                    </tr>
+                  </Fragment>
                 );
               })}
             </tbody>

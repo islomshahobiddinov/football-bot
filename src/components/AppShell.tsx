@@ -15,7 +15,7 @@ const TABS = [
   { href: "/table", label: "Jadval", icon: Trophy },
   { href: "/cs2", label: "CS2", icon: Crosshair },
   { href: "/chess", label: "Shaxmat", icon: ChessKnight },
-  { href: "/mma", label: "MMA", icon: HandFist },
+  { href: "/mma", label: "Janglar", icon: HandFist },
   { href: "/settings", label: "Sozlamalar", icon: Settings },
 ];
 

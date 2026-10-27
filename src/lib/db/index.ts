@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   telegram_id TEXT NOT NULL UNIQUE,
   username TEXT,
   full_name TEXT,
-  leagues TEXT NOT NULL DEFAULT '["PL","PD","SA","BL1","FL1","CL"]',
+  leagues TEXT NOT NULL DEFAULT '["PL","PD","SA","BL1","FL1","CL","EL","ECL","ACL"]',
   favorites TEXT NOT NULL DEFAULT '[]',
   notify_soon INTEGER NOT NULL DEFAULT 1,
   notify_start INTEGER NOT NULL DEFAULT 1,
@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS users (
   chess_rounds INTEGER NOT NULL DEFAULT 1,
   chess_uzb INTEGER NOT NULL DEFAULT 1,
   mma_ufc INTEGER NOT NULL DEFAULT 1,
+  mma_pfl INTEGER NOT NULL DEFAULT 1,
+  mma_boxing INTEGER NOT NULL DEFAULT 1,
   mma_octagon INTEGER NOT NULL DEFAULT 1,
   mma_fights INTEGER NOT NULL DEFAULT 1,
   blocked INTEGER NOT NULL DEFAULT 0,
@@ -35,7 +37,8 @@ CREATE TABLE IF NOT EXISTS teams (
   short_name TEXT NOT NULL,
   tla TEXT,
   crest TEXT,
-  league TEXT
+  league TEXT,
+  country TEXT
 );
 CREATE TABLE IF NOT EXISTS matches (
   id INTEGER PRIMARY KEY,
@@ -47,6 +50,8 @@ CREATE TABLE IF NOT EXISTS matches (
   away_id INTEGER,
   home_name TEXT NOT NULL,
   away_name TEXT NOT NULL,
+  home_country TEXT,
+  away_country TEXT,
   home_score INTEGER,
   away_score INTEGER,
   soon_sent INTEGER NOT NULL DEFAULT 0,
@@ -88,6 +93,8 @@ CREATE TABLE IF NOT EXISTS cs_matches (
   team2_id INTEGER,
   team1_name TEXT NOT NULL,
   team2_name TEXT NOT NULL,
+  team1_location TEXT,
+  team2_location TEXT,
   score1 INTEGER,
   score2 INTEGER,
   winner_id INTEGER,
@@ -152,6 +159,17 @@ async function migrate() {
   if (!columns.rows.some((c) => c.name === "lineup_sent")) {
     await client.execute("ALTER TABLE matches ADD COLUMN lineup_sent INTEGER NOT NULL DEFAULT 0");
   }
+  // Jamoalar davlati (bayroqlar) keyinroq qo'shildi.
+  if (!columns.rows.some((c) => c.name === "home_country")) {
+    await client.batch([
+      "ALTER TABLE matches ADD COLUMN home_country TEXT",
+      "ALTER TABLE matches ADD COLUMN away_country TEXT",
+    ]);
+  }
+  const teamColumns = await client.execute("PRAGMA table_info(teams)");
+  if (!teamColumns.rows.some((c) => c.name === "country")) {
+    await client.execute("ALTER TABLE teams ADD COLUMN country TEXT");
+  }
   // CS2 keyinroq qo'shildi: eski bazalarga sozlama ustunlari qo'shiladi.
   const userColumns = await client.execute("PRAGMA table_info(users)");
   if (!userColumns.rows.some((c) => c.name === "cs_tiers")) {
@@ -191,6 +209,12 @@ async function migrate() {
       "ALTER TABLE users ADD COLUMN mma_fights INTEGER NOT NULL DEFAULT 1",
     ]);
   }
+  if (!userColumns.rows.some((c) => c.name === "mma_pfl")) {
+    await client.execute("ALTER TABLE users ADD COLUMN mma_pfl INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!userColumns.rows.some((c) => c.name === "mma_boxing")) {
+    await client.execute("ALTER TABLE users ADD COLUMN mma_boxing INTEGER NOT NULL DEFAULT 1");
+  }
   const csColumns = await client.execute("PRAGMA table_info(cs_matches)");
   if (!csColumns.rows.some((c) => c.name === "maps_sent")) {
     await client.execute("ALTER TABLE cs_matches ADD COLUMN maps_sent INTEGER NOT NULL DEFAULT 0");
@@ -199,13 +223,24 @@ async function migrate() {
   if (!csColumns.rows.some((c) => c.name === "maps_started")) {
     await client.execute("ALTER TABLE cs_matches ADD COLUMN maps_started INTEGER NOT NULL DEFAULT 0");
   }
-  // Chempionlar ligasi keyinroq qo'shildi: avvalgi foydalanuvchilarga bir marta yoqiladi.
-  const added = await client.execute("SELECT 1 FROM kv WHERE key = 'migration:CL'");
-  if (!added.rows.length) {
+  if (!csColumns.rows.some((c) => c.name === "team1_location")) {
     await client.batch([
-      `UPDATE users SET leagues = json_insert(leagues, '$[#]', 'CL')
-         WHERE NOT EXISTS (SELECT 1 FROM json_each(users.leagues) WHERE value = 'CL')`,
-      "INSERT OR IGNORE INTO kv (key, value) VALUES ('migration:CL', '1')",
+      "ALTER TABLE cs_matches ADD COLUMN team1_location TEXT",
+      "ALTER TABLE cs_matches ADD COLUMN team2_location TEXT",
+    ]);
+  }
+  // Keyinroq qo'shilgan turnirlar (Chempionlar ligasi; Yevropa, Konferensiyalar va AFC ligalari)
+  // avvalgi foydalanuvchilarga bir marta yoqiladi.
+  for (const code of ["CL", "EL", "ECL", "ACL"]) {
+    const added = await client.execute({ sql: "SELECT 1 FROM kv WHERE key = ?", args: [`migration:${code}`] });
+    if (added.rows.length) continue;
+    await client.batch([
+      {
+        sql: `UPDATE users SET leagues = json_insert(leagues, '$[#]', ?)
+                WHERE NOT EXISTS (SELECT 1 FROM json_each(users.leagues) WHERE value = ?)`,
+        args: [code, code],
+      },
+      { sql: "INSERT OR IGNORE INTO kv (key, value) VALUES (?, '1')", args: [`migration:${code}`] },
     ]);
   }
 }

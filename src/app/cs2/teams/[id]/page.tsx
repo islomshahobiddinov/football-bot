@@ -8,7 +8,7 @@ import { Crest } from "@/components/Crest";
 import { CsMatchRow } from "@/components/cs";
 import { Card, Empty, ErrorText, SectionTitle, Spinner } from "@/components/ui";
 import { useApi } from "@/lib/api-client";
-import { formatDay, formatTime } from "@/lib/format";
+import { flagEmoji, formatDay, formatTime } from "@/lib/format";
 import type { CsTeamStats } from "@/lib/types";
 
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
@@ -53,7 +53,9 @@ export default function CsTeamPage() {
         <Crest src={team.logo} size={48} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-xl font-semibold">{team.name}</h1>
-          <p className="text-sm text-hint">{[team.acronym, team.location].filter(Boolean).join(" · ")}</p>
+          <p className="text-sm text-hint">
+            {[team.acronym, flagEmoji(team.location) || team.location].filter(Boolean).join(" · ")}
+          </p>
         </div>
         <button
           type="button"

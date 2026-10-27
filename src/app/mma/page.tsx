@@ -57,12 +57,14 @@ export default function MmaPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="MMA" subtitle="UFC va Octagon · jang kartalari va natijalar" />
+      <PageHeader title="MMA va boks" subtitle="UFC, PFL, Octagon, boks · jang kartalari va natijalar" />
       <Segmented
         options={[
           { value: "all", label: "Hammasi" },
           { value: "ufc", label: "UFC" },
+          { value: "pfl", label: "PFL" },
           { value: "octagon", label: "Octagon" },
+          { value: "boxing", label: "Boks" },
         ]}
         value={filter}
         onChange={setFilter}

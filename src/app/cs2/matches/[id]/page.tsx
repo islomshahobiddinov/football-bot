@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { useEffect } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
-import { TierBadge } from "@/components/cs";
+import { TeamFlag, TierBadge } from "@/components/cs";
 import { Card, ErrorText, SectionTitle, Spinner } from "@/components/ui";
 import { useApi } from "@/lib/api-client";
 import { bestOfLabel, csIsFinished, csIsLive, csStatusLabel, formatDay, formatTime } from "@/lib/format";
@@ -18,6 +18,7 @@ function Team({ team, won, favorite }: { team: CsTeamRef; won: boolean; favorite
       <Crest src={team.logo} size={48} />
       <span className={`line-clamp-2 text-center text-sm ${won ? "font-semibold" : ""}`}>
         {favorite && "⭐ "}
+        <TeamFlag location={team.location} />
         {team.name}
       </span>
     </>

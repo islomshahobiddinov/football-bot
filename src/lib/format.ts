@@ -4,7 +4,7 @@
 export const TZ_OFFSET_MS = 5 * 60 * 60 * 1000;
 export const DAY_MS = 86_400_000;
 
-export type LeagueCode = "PL" | "PD" | "SA" | "BL1" | "FL1" | "CL";
+export type LeagueCode = "PL" | "PD" | "SA" | "BL1" | "FL1" | "CL" | "EL" | "ECL" | "ACL";
 
 export const LEAGUE_INFO: Record<LeagueCode, { name: string; short: string; flag: string }> = {
   PL: { name: "Premyer-liga", short: "APL", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿" },
@@ -13,9 +13,25 @@ export const LEAGUE_INFO: Record<LeagueCode, { name: string; short: string; flag
   BL1: { name: "Bundesliga", short: "Bundesliga", flag: "🇩🇪" },
   FL1: { name: "Liga 1", short: "Liga 1", flag: "🇫🇷" },
   CL: { name: "Chempionlar ligasi", short: "Chempionlar l.", flag: "🏆" },
+  EL: { name: "Yevropa ligasi", short: "Yevropa l.", flag: "🟠" },
+  ECL: { name: "Konferensiyalar ligasi", short: "Konferensiya l.", flag: "🟢" },
+  ACL: { name: "AFC Chempionlar ligasi", short: "AFC ChL", flag: "🌏" },
 };
 
 export const LEAGUE_CODES = Object.keys(LEAGUE_INFO) as LeagueCode[];
+
+/** Milliy chempionat davlati — klub bayrog'i uchun (Chempionlar ligasida klublar davlati API'dan). */
+export const LEAGUE_COUNTRY: Record<LeagueCode, string | null> = {
+  PL: "England",
+  PD: "Spain",
+  SA: "Italy",
+  BL1: "Germany",
+  FL1: "France",
+  CL: null,
+  EL: null,
+  ECL: null,
+  ACL: null,
+};
 
 export function leagueLabel(code: string): string {
   const info = LEAGUE_INFO[code as LeagueCode];
@@ -170,7 +186,9 @@ export function formatLeft(value: string | number | Date): string {
 
 export const MMA_PROMO_INFO = {
   ufc: { name: "UFC", hint: "ESPN — jonli natijalar" },
+  pfl: { name: "PFL", hint: "ESPN — jonli natijalar" },
   octagon: { name: "Octagon", hint: "octagonleague.com — natijalar turnirdan keyin" },
+  boxing: { name: "Boks", hint: "Boxerbook — titul janglari va 🇺🇿 bokschilar" },
 } as const;
 
 const FLAGS: Record<string, string> = {
@@ -241,14 +259,87 @@ const FLAGS: Record<string, string> = {
   "united arab emirates": "🇦🇪",
   uae: "🇦🇪",
   israel: "🇮🇱",
+  portugal: "🇵🇹",
+  greece: "🇬🇷",
+  qatar: "🇶🇦",
+  oman: "🇴🇲",
+  kuwait: "🇰🇼",
+  bahrain: "🇧🇭",
+  "china pr": "🇨🇳",
+  "ir iran": "🇮🇷",
+  cyprus: "🇨🇾",
+  slovenia: "🇸🇮",
+  hungary: "🇭🇺",
+  albania: "🇦🇱",
+  "bosnia and herzegovina": "🇧🇦",
+  "bosnia-herzegovina": "🇧🇦",
+  montenegro: "🇲🇪",
+  "north macedonia": "🇲🇰",
+  kosovo: "🇽🇰",
+  "northern ireland": "🇬🇧",
+  iceland: "🇮🇸",
+  "faroe islands": "🇫🇴",
+  finland: "🇫🇮",
+  estonia: "🇪🇪",
+  latvia: "🇱🇻",
+  lithuania: "🇱🇹",
+  luxembourg: "🇱🇺",
+  malta: "🇲🇹",
+  gibraltar: "🇬🇮",
+  andorra: "🇦🇩",
+  "san marino": "🇸🇲",
+  liechtenstein: "🇱🇮",
+  cuba: "🇨🇺",
+  "dominican republic": "🇩🇴",
+  "puerto rico": "🇵🇷",
+  uruguay: "🇺🇾",
+  paraguay: "🇵🇾",
+  bolivia: "🇧🇴",
+  jamaica: "🇯🇲",
+  egypt: "🇪🇬",
+  morocco: "🇲🇦",
+  tunisia: "🇹🇳",
+  algeria: "🇩🇿",
+  senegal: "🇸🇳",
+  ghana: "🇬🇭",
+  "dr congo": "🇨🇩",
+  "congo dr": "🇨🇩",
+  angola: "🇦🇴",
+  "saudi arabia": "🇸🇦",
+  iraq: "🇮🇶",
+  syria: "🇸🇾",
+  lebanon: "🇱🇧",
+  jordan: "🇯🇴",
+  dagestan: "🇷🇺",
+  chechnya: "🇷🇺",
+  indonesia: "🇮🇩",
+  vietnam: "🇻🇳",
+  taiwan: "🇹🇼",
+  "hong kong": "🇭🇰",
+  singapore: "🇸🇬",
+  malaysia: "🇲🇾",
+  pakistan: "🇵🇰",
+  bangladesh: "🇧🇩",
+  nepal: "🇳🇵",
+  fiji: "🇫🇯",
+  samoa: "🇼🇸",
+  tonga: "🇹🇴",
+  "russian federation": "🇷🇺",
+  "korea republic": "🇰🇷",
+  holland: "🇳🇱",
+  "great britain": "🇬🇧",
+  uk: "🇬🇧",
 };
 
-/** Davlat nomi (inglizcha, istalgan registrda) → bayroq; noma'lum bo'lsa — bo'sh. */
+/** Davlat nomi (inglizcha, istalgan registrda) yoki ISO kodi ("UZ") → bayroq; noma'lum bo'lsa — bo'sh. */
 export function countryFlag(country: string | null | undefined): string {
-  return (country && FLAGS[country.trim().toLowerCase()]) || "";
+  if (!country) return "";
+  return FLAGS[country.trim().toLowerCase()] || flagEmoji(country);
 }
 
-export const isUzbek = (country: string | null | undefined) => country?.trim().toLowerCase() === "uzbekistan";
+/** Davlat nomi yoki kodi ("Uzbekistan", "UZ", "UZB"). */
+export const isUzbek = (country: string | null | undefined) =>
+  ["uzbekistan", "uz", "uzb"].includes(country?.trim().toLowerCase() ?? "");
 
 const WEIGHTS: [RegExp, string][] = [
   [/наилегч/i, "Flyweight"],
@@ -268,4 +359,45 @@ export function weightLabel(raw: string | null | undefined): string | null {
   const women = /^W\s+|женщ/i.test(raw);
   const name = WEIGHTS.find(([re]) => re.test(raw))?.[1] ?? raw.replace(/^W\s+/, "").replace(/\s*вес$/i, "").trim();
   return women ? `${name} (ayollar)` : name;
+}
+
+// ---- Bayroqlar ----------------------------------------------------------------
+
+/** ISO 3166-1 alpha-2 kod ("UZ", "ru") → 🇺🇿; boshqa qiymat — bo'sh. */
+export function flagEmoji(code: string | null | undefined): string {
+  const c = code?.trim().toUpperCase();
+  if (!c || !/^[A-Z]{2}$/.test(c)) return "";
+  const iso = c === "UK" ? "GB" : c;
+  return String.fromCodePoint(...[...iso].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65));
+}
+
+const GB_PARTS: Record<string, string> = {
+  ENG: "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+  SCO: "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+  WLS: "🏴󠁧󠁢󠁷󠁬󠁳󠁿",
+};
+
+// FIDE federatsiya kodlari ISO kodlaridan farq qiladi (GER, NED, SUI, IRI…).
+const FIDE_ISO: Record<string, string> = {
+  AFG: "AF", ALB: "AL", ALG: "DZ", AND: "AD", ANG: "AO", ARG: "AR", ARM: "AM", AUS: "AU", AUT: "AT",
+  AZE: "AZ", BAN: "BD", BAR: "BB", BEL: "BE", BIH: "BA", BLR: "BY", BOL: "BO", BOT: "BW", BRA: "BR",
+  BRN: "BH", BUL: "BG", CAM: "KH", CAN: "CA", CHI: "CL", CHN: "CN", COL: "CO", CRC: "CR", CRO: "HR",
+  CUB: "CU", CYP: "CY", CZE: "CZ", DEN: "DK", DOM: "DO", ECU: "EC", EGY: "EG", ESP: "ES", EST: "EE",
+  ETH: "ET", FAI: "FO", FIN: "FI", FRA: "FR", GEO: "GE", GER: "DE", GHA: "GH", GRE: "GR", GUA: "GT",
+  HKG: "HK", HUN: "HU", INA: "ID", IND: "IN", IRI: "IR", IRL: "IE", IRQ: "IQ", ISL: "IS", ISR: "IL",
+  ITA: "IT", JAM: "JM", JOR: "JO", JPN: "JP", KAZ: "KZ", KEN: "KE", KGZ: "KG", KOR: "KR", KOS: "XK",
+  KSA: "SA", KUW: "KW", LAO: "LA", LAT: "LV", LBA: "LY", LBN: "LB", LIE: "LI", LTU: "LT", LUX: "LU",
+  MAR: "MA", MAS: "MY", MDA: "MD", MEX: "MX", MGL: "MN", MKD: "MK", MLT: "MT", MNC: "MC", MNE: "ME",
+  MYA: "MM", NED: "NL", NEP: "NP", NGR: "NG", NOR: "NO", NZL: "NZ", OMA: "OM", PAK: "PK", PAN: "PA",
+  PAR: "PY", PER: "PE", PHI: "PH", PLE: "PS", POL: "PL", POR: "PT", PUR: "PR", QAT: "QA", ROU: "RO",
+  RSA: "ZA", RUS: "RU", SGP: "SG", SLO: "SI", SMR: "SM", SRB: "RS", SRI: "LK", SUD: "SD", SUI: "CH",
+  SVK: "SK", SWE: "SE", SYR: "SY", TJK: "TJ", TKM: "TM", TPE: "TW", TTO: "TT", TUN: "TN", TUR: "TR",
+  UAE: "AE", UGA: "UG", UKR: "UA", URU: "UY", USA: "US", UZB: "UZ", VEN: "VE", VIE: "VN", YEM: "YE",
+  ZAM: "ZM", ZIM: "ZW",
+};
+
+/** FIDE federatsiyasi ("GER") → 🇩🇪; noma'lum (masalan "FID") — bo'sh. */
+export function fedFlag(fed: string | null | undefined): string {
+  if (!fed) return "";
+  return GB_PARTS[fed] ?? flagEmoji(FIDE_ISO[fed]);
 }

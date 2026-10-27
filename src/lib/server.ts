@@ -91,6 +91,8 @@ export function settingsOf(user: User) {
     chessRounds: user.chessRounds,
     chessUzb: user.chessUzb,
     mmaUfc: user.mmaUfc,
+    mmaPfl: user.mmaPfl,
+    mmaBoxing: user.mmaBoxing,
     mmaOctagon: user.mmaOctagon,
     mmaFights: user.mmaFights,
   };

@@ -24,6 +24,8 @@ export type Settings = {
   chessUzb: boolean;
   /** MMA: turnirlar (1 soat oldin, natijalar) va UFC'da har bir jang natijasi. */
   mmaUfc: boolean;
+  mmaPfl: boolean;
+  mmaBoxing: boolean;
   mmaOctagon: boolean;
   mmaFights: boolean;
 };
@@ -39,7 +41,8 @@ export type Me = {
   settings: Settings;
 };
 
-export type MatchTeam = { id: number | null; name: string; crest: string | null };
+/** country — davlat nomi ("Portugal"), bayroq uchun. */
+export type MatchTeam = { id: number | null; name: string; crest: string | null; country: string | null };
 
 export type Match = {
   id: number;
@@ -68,13 +71,22 @@ export type StandingRow = {
   goalsAgainst: number;
   points: number;
   form: string | null;
+  /** Guruh (AFC: "Sharq zonasi"); bitta jadvalda — null. */
+  group?: string | null;
 };
 
 export type Team = { id: number; name: string; shortName: string; crest: string | null; league: LeagueCode | null };
 
 // ---- CS2 ----------------------------------------------------------------------
 
-export type CsTeamRef = { id: number | null; name: string; acronym: string | null; logo: string | null };
+export type CsTeamRef = {
+  id: number | null;
+  name: string;
+  acronym: string | null;
+  logo: string | null;
+  /** Davlat (ISO kod: "UA", "DK") — bayroq uchun. */
+  location: string | null;
+};
 
 export type CsGame = {
   position: number;
@@ -198,7 +210,7 @@ export type ChessGame = { id: string; players: [ChessPlayer, ChessPlayer]; statu
 
 // ---- MMA (UFC — ESPN, Octagon — octagonleague.com) ------------------------------
 
-export type MmaPromo = "ufc" | "octagon";
+export type MmaPromo = "ufc" | "pfl" | "octagon" | "boxing";
 
 /** pre — hali boshlanmagan, live — davom etmoqda, done — tugagan. */
 export type MmaStatus = "pre" | "live" | "done";

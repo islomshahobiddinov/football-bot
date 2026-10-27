@@ -71,6 +71,8 @@ function parseMatch(m: PsMatch) {
       team2Id: t2?.id ?? null,
       team1Name: t1?.name ?? "TBD",
       team2Name: t2?.name ?? "TBD",
+      team1Location: t1?.location ?? null,
+      team2Location: t2?.location ?? null,
       score1: score(t1),
       score2: score(t2),
       winnerId: m.winner_id,
@@ -244,7 +246,7 @@ type MatchFields = Omit<CsMatch, "soonSent" | "startSent" | "endSent" | "mapsSen
 function matchDto(m: MatchFields, teams: Map<number, CsTeam>) {
   const ref = (id: number | null, name: string) => {
     const t = id !== null ? teams.get(id) : undefined;
-    return { id, name, acronym: t?.acronym ?? null, logo: t?.logo ?? null };
+    return { id, name, acronym: t?.acronym ?? null, logo: t?.logo ?? null, location: t?.location ?? null };
   };
   return {
     id: m.id,
@@ -336,7 +338,13 @@ function tournamentDto(t: PsTournament) {
 function standingDto(s: PsStanding): CsStandingRow {
   return {
     rank: s.rank,
-    team: { id: s.team.id, name: s.team.name, acronym: s.team.acronym, logo: s.team.image_url },
+    team: {
+      id: s.team.id,
+      name: s.team.name,
+      acronym: s.team.acronym,
+      logo: s.team.image_url,
+      location: s.team.location ?? null,
+    },
     wins: s.wins ?? null,
     losses: s.losses ?? null,
     mapWins: s.game_wins ?? null,

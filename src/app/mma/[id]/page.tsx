@@ -7,7 +7,20 @@ import { FightRow, PromoBadge } from "@/components/mma";
 import { Card, Empty, ErrorText, PageHeader, SectionTitle, Spinner } from "@/components/ui";
 import { useApi } from "@/lib/api-client";
 import { formatDay, formatTime, isUzbek } from "@/lib/format";
-import type { MmaEvent, MmaFight } from "@/lib/types";
+import type { MmaEvent, MmaFight, MmaPromo } from "@/lib/types";
+
+const TIME_LABEL: Record<MmaPromo, string> = {
+  ufc: "Asosiy kard: ",
+  pfl: "Asosiy kard: ",
+  octagon: "Boshlanishi: ",
+  boxing: "Asosiy jang: ",
+};
+const SOURCE: Record<MmaPromo, string> = {
+  ufc: "ESPN'da",
+  pfl: "ESPN'da",
+  octagon: "Octagon saytida",
+  boxing: "Boxerbook'da",
+};
 
 function CardSection({ title, fights }: { title: string; fights: MmaFight[] }) {
   if (!fights.length) return null;
@@ -49,6 +62,10 @@ export default function MmaEventPage() {
           ? "🏁 Yakunlandi"
           : "⏳ Natijalar hali eʼlon qilinmagan"
         : `${formatDay(data.date)}, ${formatTime(data.date)}`;
+  const names =
+    data.promo === "boxing"
+      ? { main: "Asosiy va titul janglari", prelims: "Boshqa janglar" }
+      : { main: "Asosiy kard", prelims: "Dastlabki janglar" };
   const uzbek = data.fights.some((f) => f.fighters.some((p) => isUzbek(p.country)));
 
   return (
@@ -63,7 +80,7 @@ export default function MmaEventPage() {
           </p>
         )}
         <p>
-          <span className="text-hint">{data.promo === "ufc" ? "Asosiy kard: " : "Boshlanishi: "}</span>
+          <span className="text-hint">{TIME_LABEL[data.promo]}</span>
           {formatDay(data.date)}, {formatTime(data.date)}
         </p>
         {data.location && (
@@ -79,16 +96,22 @@ export default function MmaEventPage() {
             </a>
           )}
           <a href={data.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-link">
-            {data.promo === "ufc" ? "ESPN'da" : "Octagon saytida"} koʻrish <ExternalLink className="size-3.5" aria-hidden />
+            {SOURCE[data.promo]} koʻrish <ExternalLink className="size-3.5" aria-hidden />
           </a>
         </div>
       </Card>
 
       {data.fights.length ? (
         <>
-          <CardSection title="Asosiy kard" fights={data.fights.filter((f) => f.card === "main")} />
-          <CardSection title="Dastlabki janglar" fights={data.fights.filter((f) => f.card === "prelims")} />
+          <CardSection title={names.main} fights={data.fights.filter((f) => f.card === "main")} />
+          <CardSection title={names.prelims} fights={data.fights.filter((f) => f.card === "prelims")} />
           {uzbek && <p className="px-1 text-xs text-hint">Ajratilgan qatorlar — 🇺🇿 oʻzbek jangchilari.</p>}
+          {data.promo === "boxing" && (
+            <p className="px-1 text-xs text-hint">
+              Maʼlumotlar: <a href="https://boxerbook.com" target="_blank" rel="noreferrer" className="text-link">Boxerbook</a>{" "}
+              (© QuadroM LLC, ODbL).
+            </p>
+          )}
         </>
       ) : (
         <Empty>Jang kartasi hali eʼlon qilinmagan.</Empty>

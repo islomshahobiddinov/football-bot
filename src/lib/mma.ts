@@ -1,14 +1,16 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { sendNotification, type InlineKeyboard } from "./bot";
 import { csCache, db, ensureSchema, kv, mmaEvents, users } from "./db";
-import { DAY_MS, weightLabel } from "./format";
+import { DAY_MS, isUzbek, weightLabel } from "./format";
 import { hasUzbek, mmaFightText, mmaResultsText, mmaSoonText } from "./mma-messages";
-import type { MmaEvent, MmaEventSummary, MmaFight, MmaFighter, MmaStatus } from "./types";
+import type { MmaEvent, MmaEventSummary, MmaFight, MmaFighter, MmaPromo, MmaStatus } from "./types";
 import { ownerTelegramId } from "./users";
 
-// UFC — ESPN'ning ochiq (norasmiy) API'si, kalitsiz.
-const ESPN = "https://site.api.espn.com/apis/site/v2/sports/mma/ufc";
-const ESPN_CORE = "https://sports.core.api.espn.com/v2/sports/mma/leagues/ufc";
+// UFC va PFL — ESPN'ning ochiq (norasmiy) API'si, kalitsiz. (KSW'ni ESPN 2024-yil oxiridan yangilamaydi.)
+type EspnPromo = Exclude<MmaPromo, "octagon" | "boxing">;
+const ESPN_PROMOS: EspnPromo[] = ["ufc", "pfl"];
+const espnSite = (promo: EspnPromo) => `https://site.api.espn.com/apis/site/v2/sports/mma/${promo}`;
+const espnCore = (promo: EspnPromo) => `https://sports.core.api.espn.com/v2/sports/mma/leagues/${promo}`;
 // Octagon — ligasining rasmiy sayti: turnirlar ro'yxati JSON'da, jang kartasi turnir sahifasida (HTML).
 const OCTAGON = "https://octagonleague.com";
 const UA =
@@ -82,7 +84,7 @@ export function methodLabel(name: string, detail?: string | null): string {
   return detail ? `${label} (${detail})` : label;
 }
 
-// ---- UFC (ESPN) ---------------------------------------------------------------
+// ---- UFC, PFL (ESPN) ----------------------------------------------------------
 
 type EspnCompetitor = {
   order: number;
@@ -113,12 +115,12 @@ type EspnScoreboard = {
   events?: EspnEvent[];
 };
 
-type UfcCalendarItem = { espnId: string; label: string; start: number; end: number };
+type EspnCalendarItem = { espnId: string; label: string; start: number; end: number };
 
 /** Mavsum turnirlari (ESPN kalendari), 6 soat keshlanadi. */
-const ufcCalendar = () =>
-  cached<UfcCalendarItem[]>("ufc:calendar", 6 * HOUR, async () => {
-    const data = await fetchJson<EspnScoreboard>(`${ESPN}/scoreboard`);
+const espnCalendar = (promo: EspnPromo) =>
+  cached<EspnCalendarItem[]>(`${promo}:calendar`, 6 * HOUR, async () => {
+    const data = await fetchJson<EspnScoreboard>(`${espnSite(promo)}/scoreboard`);
     return (data.leagues?.[0]?.calendar ?? []).flatMap((c) => {
       const espnId = c.event.$ref.match(/events\/(\d+)/)?.[1];
       // Dana White's Contender Series — UFC turniri emas (saralash shousi).
@@ -127,11 +129,11 @@ const ufcCalendar = () =>
     });
   });
 
-function ufcSummary(c: UfcCalendarItem): MmaEventSummary {
+function espnSummary(promo: EspnPromo, c: EspnCalendarItem): MmaEventSummary {
   const [name, headline] = splitName(c.label);
   return {
-    id: `ufc-${c.espnId}`,
-    promo: "ufc",
+    id: `${promo}-${c.espnId}`,
+    promo,
     name,
     headline,
     date: c.start,
@@ -140,22 +142,22 @@ function ufcSummary(c: UfcCalendarItem): MmaEventSummary {
 }
 
 /** Tugagan jang natijasi (usul) — o'zgarmaydi, uzoq keshlanadi. */
-const ufcResult = (eventId: string, compId: string) =>
-  cached(`ufc:result:${compId}`, 30 * DAY_MS, async () => {
+const espnResult = (promo: EspnPromo, eventId: string, compId: string) =>
+  cached(`${promo}:result:${compId}`, 30 * DAY_MS, async () => {
     const s = await fetchJson<{ result?: { displayName?: string; description?: string } }>(
-      `${ESPN_CORE}/events/${eventId}/competitions/${compId}/status`,
+      `${espnCore(promo)}/events/${eventId}/competitions/${compId}/status`,
     );
     // Natija hali kiritilmagan bo'lsa keshlanmaydi.
     if (!s.result?.displayName) throw new Error("natija hali kiritilmagan");
     return { name: s.result.displayName, detail: s.result.description ?? null };
   });
 
-function ufcFighter(c: EspnCompetitor): MmaFighter {
+function espnFighter(c: EspnCompetitor): MmaFighter {
   return { name: c.athlete.displayName, country: c.athlete.flag?.alt ?? null, record: c.records?.[0]?.summary ?? null };
 }
 
-async function ufcEvent(espnId: string): Promise<MmaEvent | null> {
-  const cal = (await ufcCalendar())?.find((c) => c.espnId === espnId);
+async function espnEvent(promo: EspnPromo, espnId: string): Promise<MmaEvent | null> {
+  const cal = (await espnCalendar(promo))?.find((c) => c.espnId === espnId);
   if (!cal) return null;
   const byTime = statusByTime(cal.start - PRELIMS_MS, cal.end);
   const ttl =
@@ -166,14 +168,14 @@ async function ufcEvent(espnId: string): Promise<MmaEvent | null> {
         : cal.start - Date.now() < DAY_MS
           ? 10 * MINUTE
           : HOUR;
-  const raw = await cached(`ufc:event:${espnId}`, ttl, async () => {
+  const raw = await cached(`${promo}:event:${espnId}`, ttl, async () => {
     // ESPN sanani AQSh vaqtida hisoblaydi — atrofdagi kunlar ham so'raladi.
     const day = (t: number) => new Date(t).toISOString().slice(0, 10).replace(/-/g, "");
     const data = await fetchJson<EspnScoreboard>(
-      `${ESPN}/scoreboard?dates=${day(cal.start - DAY_MS)}-${day(cal.start + DAY_MS)}`,
+      `${espnSite(promo)}/scoreboard?dates=${day(cal.start - DAY_MS)}-${day(cal.start + DAY_MS)}`,
     );
     const event = data.events?.find((e) => e.id === espnId);
-    if (!event) throw new Error(`UFC turniri topilmadi: ${espnId}`);
+    if (!event) throw new Error(`${promo.toUpperCase()} turniri topilmadi: ${espnId}`);
     return event;
   });
   if (!raw) return null;
@@ -186,14 +188,14 @@ async function ufcEvent(espnId: string): Promise<MmaEvent | null> {
       const [a, b] = [...c.competitors].sort((x, y) => x.order - y.order);
       const state = c.status.type.state;
       const status: MmaStatus = state === "in" ? "live" : state === "post" ? "done" : "pre";
-      const result = status === "done" ? await ufcResult(raw.id, c.id) : null;
+      const result = status === "done" ? await espnResult(promo, raw.id, c.id) : null;
       return {
         id: c.id,
         card: Date.parse(c.date) >= mainTime ? "main" : "prelims",
         weight: weightLabel(c.type?.abbreviation),
         title: null,
         status,
-        fighters: [ufcFighter(a), ufcFighter(b)],
+        fighters: [espnFighter(a), espnFighter(b)],
         winner: a.winner ? 0 : b.winner ? 1 : null,
         method: result ? methodLabel(result.name, result.detail) : null,
         round: status === "done" ? (c.status.period ?? null) : null,
@@ -205,8 +207,8 @@ async function ufcEvent(espnId: string): Promise<MmaEvent | null> {
   const venue = competitions[0]?.venue;
   const [name, headline] = splitName(raw.name);
   return {
-    id: `ufc-${raw.id}`,
-    promo: "ufc",
+    id: `${promo}-${raw.id}`,
+    promo,
     name,
     headline,
     date: Number.isFinite(mainTime) ? mainTime : cal.start,
@@ -214,7 +216,7 @@ async function ufcEvent(espnId: string): Promise<MmaEvent | null> {
     location: [venue?.fullName, venue?.address?.city].filter(Boolean).join(", ") || null,
     url:
       raw.links?.find((l) => l.rel?.includes("summary"))?.href ??
-      `https://www.espn.com/mma/fightcenter/_/id/${raw.id}/league/ufc`,
+      `https://www.espn.com/mma/fightcenter/_/id/${raw.id}/league/${promo}`,
     stream: null,
     fights,
   };
@@ -374,11 +376,273 @@ async function octagonEvent(slug: string): Promise<MmaEvent | null> {
   };
 }
 
+// ---- Boks (Boxerbook) -----------------------------------------------------------
+
+// Boxerbook — ochiq boks ma'lumotlari, kalitsiz (daqiqasiga 60 ta so'rov). Litsenziya ODbL:
+// "Contains data from Boxerbook (https://boxerbook.com), © QuadroM LLC, licensed under ODbL".
+const BOXERBOOK = "https://boxerbook.com/v1";
+// Natijalar rasmiy manbadan tasdiqlanib kiritiladi — bir necha soat (ba'zan kun) kechikadi.
+const BOXING_RESULTS_MS = 3 * DAY_MS;
+// Bitta tekshiruvda davlati so'raladigan yangi bokschilar (limitdan oshmaslik uchun).
+const BOXER_LOOKUPS = 30;
+// Asosiy tashkilotlar kamarlari (mintaqaviy — "Asia", "Silver" va h.k. — hisobga olinmaydi).
+const MAJOR_TITLE = /\b(WBC|WBA|IBF|WBO|Ring|undisputed)\b/i;
+const MINOR_TITLE =
+  /\b(asia|asian|continental|international|intercontinental|silver|youth|oriental|regional|NABF|NABO|USBA|EBU|OPBF|commonwealth|british|european)\b/i;
+// Yirik translyatsiya platformalari (mahalliy striming servislari emas).
+const MAJOR_TV = /dazn|sky|espn|netflix|tnt|prime|paramount|showtime|fox|bbc|channel 5|ppv/i;
+
+type BbSide = { id?: number; name: string; record: string | null };
+
+type BbBout = {
+  id: number;
+  date: string;
+  start_utc?: string | null;
+  status: string;
+  a: BbSide;
+  b: BbSide;
+  winner?: "a" | "b" | "draw" | "nc" | null;
+  method?: string | null;
+  round?: number | null;
+  time?: string | null;
+  division?: string | null;
+  title_text?: string | null;
+  event_id?: number;
+};
+
+type BbEvent = {
+  id: number | null;
+  date: string;
+  start_utc?: string | null;
+  venue: string | null;
+  city: string | null;
+  country: string | null;
+  broadcasts: { platform: string; url: string | null }[];
+  bouts: BbBout[];
+  url: string;
+};
+
+const boxingSchedule = () =>
+  cached<BbEvent[]>("box:schedule", 30 * MINUTE, async () =>
+    (await fetchJson<{ events: BbEvent[] }>(`${BOXERBOOK}/schedule?when=30d`)).events.filter((e) => e.id !== null),
+  );
+
+const boxingResults = () =>
+  cached<BbBout[]>("box:results", 30 * MINUTE, async () =>
+    (await fetchJson<{ bouts: BbBout[] }>(`${BOXERBOOK}/results?days=14`)).bouts,
+  );
+
+const boxingEventDetail = (id: number, ttl: number) =>
+  cached<BbEvent>(`box:event:${id}`, ttl, () => fetchJson<BbEvent>(`${BOXERBOOK}/events/${id}`));
+
+const boutBoxers = (b: BbBout) => [b.a.id, b.b.id].filter((id): id is number => !!id);
+
+/** Bokschilar davlati (ISO kod) — keshdan; jang ma'lumotida davlat yo'q, bokschi kartasidan olinadi. */
+async function boxerCountries(ids: number[]): Promise<Map<number, string | null>> {
+  if (!ids.length) return new Map();
+  const rows = await db
+    .select()
+    .from(csCache)
+    .where(inArray(csCache.key, [...new Set(ids)].map((id) => `mma:box:boxer:${id}`)));
+  return new Map(rows.map((r) => [Number(r.key.split(":").pop()), (r.data as { country: string | null }).country]));
+}
+
+/** Davlati hali noma'lum bokschilarni so'raydi (bir chaqiruvda `limit` tagacha; davlat o'zgarmaydi). */
+async function backfillBoxers(ids: number[], limit: number) {
+  const known = await boxerCountries(ids);
+  for (const id of [...new Set(ids)].filter((id) => !known.has(id)).slice(0, limit)) {
+    const row = await cached(`box:boxer:${id}`, 365 * DAY_MS, async () => ({
+      country: (await fetchJson<{ country?: string | null }>(`${BOXERBOOK}/boxers/${id}`)).country ?? null,
+    }));
+    // Xato (masalan 429 — limit) bo'lsa qolganlari keyingi tekshiruvga qoladi.
+    if (!row) break;
+  }
+}
+
+const DIVISIONS: Record<string, string> = {
+  min: "Minimumweight",
+  lfly: "Light flyweight",
+  fly: "Flyweight",
+  sfly: "Super flyweight",
+  ban: "Bantamweight",
+  sban: "Super bantamweight",
+  fea: "Featherweight",
+  sfea: "Super featherweight",
+  lig: "Lightweight",
+  slig: "Super lightweight",
+  wel: "Welterweight",
+  swel: "Super welterweight",
+  mid: "Middleweight",
+  smid: "Super middleweight",
+  lhea: "Light heavyweight",
+  cru: "Cruiserweight",
+  bri: "Bridgerweight",
+  hea: "Heavyweight",
+};
+
+/** "smid" → "Super middleweight", "w_fly" → "Flyweight (ayollar)". */
+function divisionLabel(code: string | null | undefined): string | null {
+  const name = code ? DIVISIONS[code.replace(/^w_/, "")] : undefined;
+  if (!name) return null;
+  return code!.startsWith("w_") ? `${name} (ayollar)` : name;
+}
+
+const BOX_METHODS: Record<string, string> = {
+  KO: "KO (nokaut)",
+  TKO: "TKO",
+  RTD: "RTD (raundlar orasida taslim)",
+  UD: "Hakamlar qarori (bir ovozdan)",
+  SD: "Hakamlar qarori (ovozlar boʻlinib)",
+  MD: "Hakamlar qarori (koʻpchilik ovozi)",
+  PTS: "Ochkolar boʻyicha",
+  TD: "Texnik qaror",
+  DQ: "Diskvalifikatsiya",
+  NC: "Natijasiz",
+};
+
+function boxingMethod(b: BbBout): string | null {
+  const m = b.method ? (BOX_METHODS[b.method.toUpperCase()] ?? b.method) : null;
+  if (b.winner === "draw") return m ? `Durang · ${m}` : "Durang";
+  if (b.winner === "nc") return "Natijasiz";
+  return m;
+}
+
+/** Asosiy jang — eng kech boshlanadigani; vaqtlar bo'lmasa — birinchi titul jangi. */
+function mainBout(bouts: BbBout[]): BbBout | undefined {
+  const timed = bouts.filter((b) => b.start_utc).sort((x, y) => Date.parse(y.start_utc!) - Date.parse(x.start_utc!));
+  return timed[0] ?? bouts.find((b) => b.title_text) ?? bouts[0];
+}
+
+/** Asosiy jang boshlanishi; vaqti noma'lum bo'lsa — kechki 23:00 (Toshkent). */
+function boxingDate(e: BbEvent): number {
+  const main = mainBout(e.bouts);
+  const t = Date.parse(main?.start_utc ?? e.start_utc ?? "");
+  return Number.isFinite(t) ? t : Date.parse(`${e.date}T18:00:00Z`);
+}
+
+const isCancelled = (b: BbBout) => /cancel|postpon|off/i.test(b.status);
+
+const majorTitle = (b: BbBout) => !!b.title_text && MAJOR_TITLE.test(b.title_text) && !MINOR_TITLE.test(b.title_text);
+
+/** Kuzatiladi: asosiy tashkilot kamari, o'zbek bokschisi yoki yirik platformada translyatsiya. */
+function boxingNotable(e: Pick<BbEvent, "bouts" | "broadcasts">, countries: Map<number, string | null>) {
+  return (
+    e.broadcasts.some((b) => MAJOR_TV.test(b.platform)) ||
+    e.bouts.some((b) => majorTitle(b) || boutBoxers(b).some((id) => isUzbek(countries.get(id))))
+  );
+}
+
+function boxingEventOf(e: BbEvent, countries: Map<number, string | null>): MmaEvent {
+  const main = mainBout(e.bouts);
+  const date = boxingDate(e);
+  const side = (s: BbSide): MmaFighter => ({
+    name: s.name,
+    country: s.id ? (countries.get(s.id) ?? null) : null,
+    record: s.record,
+  });
+  const ordered = [...e.bouts]
+    .filter((b) => !isCancelled(b))
+    .sort((x, y) => (Date.parse(y.start_utc ?? "") || 0) - (Date.parse(x.start_utc ?? "") || 0));
+  const fights = ordered.map((b): MmaFight => {
+    const done = b.status === "completed" || !!b.winner;
+    return {
+      id: String(b.id),
+      card: b === main || b.title_text ? "main" : "prelims",
+      weight: divisionLabel(b.division),
+      title: b.title_text ?? null,
+      status: done ? "done" : "pre",
+      fighters: [side(b.a), side(b.b)],
+      winner: b.winner === "a" ? 0 : b.winner === "b" ? 1 : null,
+      method: done ? boxingMethod(b) : null,
+      round: done ? (b.round ?? null) : null,
+      time: done ? (b.time ?? null) : null,
+    };
+  });
+  const finished = fights.filter((f) => f.status === "done").length;
+  const status: MmaStatus =
+    fights.length && finished === fights.length
+      ? "done"
+      : finished
+        ? Date.now() > date + DAY_MS
+          ? "done"
+          : "live"
+        : statusByTime(date - 4 * HOUR, date + 6 * HOUR);
+  return {
+    id: `box-${e.id}`,
+    promo: "boxing",
+    name: `Boks · ${(e.city ?? e.venue ?? e.date).replace(/^\p{Ll}/u, (c) => c.toUpperCase())}`,
+    headline: main ? `${main.a.name} vs ${main.b.name}` : null,
+    date,
+    status,
+    location: [e.venue, e.city].filter(Boolean).join(", ") || null,
+    url: e.url,
+    stream: e.broadcasts.find((b) => b.url)?.url ?? null,
+    fights,
+  };
+}
+
+const summaryOf = ({ id, promo, name, headline, date, status }: MmaEvent): MmaEventSummary => ({
+  id,
+  promo,
+  name,
+  headline,
+  date,
+  status,
+});
+
+/** Kuzatiladigan boks turnirlari: kelgusi 30 kun va so'nggi 14 kun. */
+async function boxingSummaries(): Promise<MmaEventSummary[]> {
+  const [schedule, results] = await Promise.all([boxingSchedule(), boxingResults()]);
+  const countries = await boxerCountries([...(schedule ?? []), { bouts: results ?? [] }].flatMap((e) => e.bouts.flatMap(boutBoxers)));
+  const upcoming = (schedule ?? []).filter((e) => boxingNotable(e, countries));
+  // So'nggi natijalar: turnir ma'lumoti (shahar, translyatsiya) uchun uning sahifasi so'raladi.
+  const seen = new Set(upcoming.map((e) => e.id));
+  const byEvent = new Map<number, BbBout[]>();
+  for (const b of results ?? []) {
+    if (b.event_id && !seen.has(b.event_id)) byEvent.set(b.event_id, [...(byEvent.get(b.event_id) ?? []), b]);
+  }
+  const recent = await Promise.all(
+    [...byEvent]
+      .filter(([, bouts]) => boxingNotable({ bouts, broadcasts: [] }, countries))
+      .map(([id, bouts]) => {
+        const recentDay = Date.now() - Date.parse(bouts[0].date) < BOXING_RESULTS_MS;
+        return boxingEventDetail(id, recentDay ? 30 * MINUTE : DAY_MS);
+      }),
+  );
+  return [...upcoming, ...recent.filter((e): e is BbEvent => !!e)].map((e) => summaryOf(boxingEventOf(e, countries)));
+}
+
+async function boxingEvent(id: number): Promise<MmaEvent | null> {
+  const fromSchedule = (await boxingSchedule())?.find((e) => e.id === id);
+  const date = fromSchedule ? boxingDate(fromSchedule) : null;
+  const left = date === null ? -Infinity : date - Date.now();
+  // Uzoqdagi turnir kam o'zgaradi; bugungi va yaqinda tugagani — tez-tez.
+  const ttl = left > DAY_MS ? 3 * HOUR : -left < BOXING_RESULTS_MS ? 10 * MINUTE : DAY_MS;
+  const e = (await boxingEventDetail(id, ttl)) ?? fromSchedule;
+  if (!e) return null;
+  return boxingEventOf(e, await boxerCountries(e.bouts.flatMap(boutBoxers)));
+}
+
+/** Rejalashtiruvchi uchun: jadval va natijalardagi yangi bokschilar davlatini asta-sekin to'ldiradi. */
+async function boxingBackfill() {
+  const [schedule, results] = await Promise.all([boxingSchedule(), boxingResults()]);
+  const ids = [...(schedule ?? []).flatMap((e) => e.bouts), ...(results ?? [])].flatMap(boutBoxers);
+  await backfillBoxers(ids, BOXER_LOOKUPS);
+}
+
 // ---- Umumiy -------------------------------------------------------------------
 
 async function allEvents(): Promise<MmaEventSummary[]> {
-  const [ufc, octagon] = await Promise.all([ufcCalendar(), octagonList()]);
-  return [...(ufc ?? []).map(ufcSummary), ...octagon.map(octagonSummary)].filter((e) => Number.isFinite(e.date));
+  const [espn, octagon] = await Promise.all([
+    Promise.all(ESPN_PROMOS.map(async (p) => ((await espnCalendar(p)) ?? []).map((c) => espnSummary(p, c)))),
+    octagonList(),
+  ]);
+  // Boks manbasi ishlamasa ham MMA ro'yxati chiqadi.
+  const boxing = await boxingSummaries().catch((err) => {
+    console.warn("Boks:", err);
+    return [];
+  });
+  return [...espn.flat(), ...octagon.map(octagonSummary), ...boxing].filter((e) => Number.isFinite(e.date));
 }
 
 /** Kelgusi (va hozir ketayotgan) hamda so'nggi turnirlar. */
@@ -390,12 +654,25 @@ export async function mmaSchedule(): Promise<{ upcoming: MmaEventSummary[]; rece
   };
 }
 
-export const isMmaEventId = (id: string) => /^(ufc-\d{1,12}|oct-[\w-]{1,50})$/.test(id);
+export const isMmaEventId = (id: string) => /^((ufc|pfl|box)-\d{1,12}|oct-[\w-]{1,50})$/.test(id);
 
 export function mmaEvent(id: string): Promise<MmaEvent | null> {
-  if (id.startsWith("ufc-")) return ufcEvent(id.slice(4));
-  if (id.startsWith("oct-")) return octagonEvent(id.slice(4));
-  return Promise.resolve(null);
+  const [prefix, rest] = [id.slice(0, 3), id.slice(4)];
+  if (prefix === "oct") return octagonEvent(rest);
+  if (prefix === "box") return boxingEvent(Number(rest));
+  const promo = ESPN_PROMOS.find((p) => p === prefix);
+  return promo ? espnEvent(promo, rest) : Promise.resolve(null);
+}
+
+/** Foydalanuvchi shu liga xabarlarini oladimi. */
+const promoOn = (user: typeof users.$inferSelect, promo: MmaPromo) =>
+  ({ ufc: user.mmaUfc, pfl: user.mmaPfl, octagon: user.mmaOctagon, boxing: user.mmaBoxing })[promo];
+
+/** Turnir xabarlar uchun kuzatiladigan oraliqdami. */
+function inWindow(e: MmaEventSummary, now: number) {
+  if (e.promo === "octagon") return now > e.date - 2 * HOUR && now < e.date + OCTAGON_RESULTS_MS;
+  if (e.promo === "boxing") return now > e.date - 2 * HOUR && now < e.date + BOXING_RESULTS_MS;
+  return now > e.date - PRELIMS_MS - 2 * HOUR && now < e.date + 12 * HOUR;
 }
 
 // ---- Xabarlar -----------------------------------------------------------------
@@ -418,33 +695,35 @@ export async function runMma(): Promise<number> {
   if (Date.now() - last < SYNC_MS) return 0;
   const value = String(Date.now());
   await db.insert(kv).values({ key: "mmaLastSync", value }).onConflictDoUpdate({ target: kv.key, set: { value } });
-  // Birinchi ishga tushganda tugagan janglar va turnirlar yuborilmaydi, faqat belgilanadi.
-  const silent = await claim("init");
+  // Birinchi ishga tushganda (va yangi liga qo'shilganda — uning birinchi tekshiruvida) tugagan janglar
+  // va turnirlar yuborilmaydi, faqat belgilanadi.
+  const silentAll = await claim("init");
+  const fresh = new Set<MmaPromo>();
+  for (const p of [...ESPN_PROMOS, "octagon", "boxing"] as const) if (await claim(`init:${p}`)) fresh.add(p);
+  // Boks: o'zbek bokschilarini aniqlash uchun yangi bokschilar davlati (bir oz-bir ozdan).
+  await boxingBackfill().catch((err) => console.warn("Boks (bokschilar):", err));
 
   const now = Date.now();
-  const active = (await allEvents()).filter((e) =>
-    e.promo === "ufc"
-      ? now > e.date - PRELIMS_MS - 2 * HOUR && now < e.date + 12 * HOUR
-      : now > e.date - 2 * HOUR && now < e.date + OCTAGON_RESULTS_MS,
-  );
+  const active = (await allEvents()).filter((e) => inWindow(e, now));
 
   const notices: Notice[] = [];
   for (const summary of active) {
     const event = await mmaEvent(summary.id);
     if (!event) continue;
+    const silent = silentAll || fresh.has(event.promo);
     if (now >= event.date - HOUR && now < event.date && (await claim(`soon:${event.id}`))) {
       notices.push({ type: "soon", event });
     }
-    // UFC: har bir tugagan jang (asosiy kard va o'zbek jangchilari) — ESPN jonli yangilaydi.
-    if (event.promo === "ufc") {
+    // Har bir tugagan jang: UFC, PFL — asosiy kard va o'zbek jangchilari (ESPN jonli yangilaydi);
+    // boks — o'zbek bokschilari (natija tasdiqlanishi bilan). Octagon natijalari kechikib, birdaniga keladi.
+    if (event.promo !== "octagon") {
       for (const fight of event.fights) {
         if (fight.status !== "done") continue;
         const key = `${event.id}:${fight.id}`;
         // Usul ESPN'ga biroz kechikib tushadi — bir tekshiruv kutiladi.
         if (!fight.method && (await claim(`wait:${key}`))) continue;
-        if ((await claim(`fight:${key}`)) && !silent && (fight.card === "main" || hasUzbek(fight))) {
-          notices.push({ type: "fight", event, fight });
-        }
+        const wanted = hasUzbek(fight) || (event.promo !== "boxing" && fight.card === "main");
+        if ((await claim(`fight:${key}`)) && !silent && wanted) notices.push({ type: "fight", event, fight });
       }
     }
     if (event.status === "done" && event.fights.some((f) => f.status === "done") && (await claim(`end:${event.id}`)) && !silent) {
@@ -461,7 +740,7 @@ export async function runMma(): Promise<number> {
   let sent = 0;
   for (const user of list) {
     for (const n of notices) {
-      if (!(n.event.promo === "ufc" ? user.mmaUfc : user.mmaOctagon)) continue;
+      if (!promoOn(user, n.event.promo)) continue;
       if (n.type === "fight" && !user.mmaFights) continue;
       const text =
         n.type === "soon" ? mmaSoonText(n.event) : n.type === "fight" ? mmaFightText(n.event, n.fight) : mmaResultsText(n.event);

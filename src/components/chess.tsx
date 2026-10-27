@@ -1,5 +1,6 @@
 "use client";
 
+import { fedFlag } from "@/lib/format";
 import type { ChessGame, ChessPlayer } from "@/lib/types";
 
 /** "Round 3" → "3-tur". */
@@ -15,10 +16,17 @@ export function shortName(name: string) {
   return first ? `${surname} ${first[0]}.` : surname;
 }
 
-/** Federatsiya: o'zbeklar — bayroq, qolganlar — qisqa kod. */
+/** Federatsiya bayrog'i; bayrog'i yo'qlari (masalan "FID") — qisqa kod. */
 export function Fed({ fed }: { fed?: string }) {
   if (!fed) return null;
-  if (fed === "UZB") return <span aria-label="O'zbekiston">🇺🇿</span>;
+  const flag = fedFlag(fed);
+  if (flag) {
+    return (
+      <span aria-label={fed} title={fed}>
+        {flag}
+      </span>
+    );
+  }
   return <span className="text-[10px] font-medium text-hint">{fed}</span>;
 }
 

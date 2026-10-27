@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
-import { CsMatchRow, TierBadge } from "@/components/cs";
+import { CsMatchRow, TeamFlag, TierBadge } from "@/components/cs";
 import { Card, Empty, ErrorText, PageHeader, Segmented, SectionTitle, Spinner } from "@/components/ui";
 import { useApi } from "@/lib/api-client";
 import { formatDate, formatDay, formatTime } from "@/lib/format";
@@ -40,7 +40,10 @@ function StandingsTable({ rows, favorites }: { rows: CsStandingRow[]; favorites:
                 <td className="py-2">
                   <Link href={`/cs2/teams/${r.team.id}`} className="flex min-w-0 items-center gap-2 active:opacity-60">
                     <Crest src={r.team.logo} size={18} />
-                    <span className={`truncate ${fav ? "font-semibold" : ""}`}>{r.team.name}</span>
+                    <span className={`truncate ${fav ? "font-semibold" : ""}`}>
+                      <TeamFlag location={r.team.location} />
+                      {r.team.name}
+                    </span>
                     {fav && <Star className="size-3.5 shrink-0 fill-amber-400 text-amber-400" aria-label="Sevimli" />}
                   </Link>
                 </td>

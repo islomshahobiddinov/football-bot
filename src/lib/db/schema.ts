@@ -7,9 +7,12 @@ const createdAt = () =>
     .notNull()
     .default(sql`(unixepoch() * 1000)`);
 
-// Top-5 chempionat va Chempionlar ligasi (football-data.org kodlari).
-export const LEAGUES = ["PL", "PD", "SA", "BL1", "FL1", "CL"] as const;
+// Top-5 chempionat va Chempionlar ligasi (football-data.org kodlari); Yevropa ligasi,
+// Konferensiyalar ligasi va AFC Chempionlar ligasi — ESPN'dan (lib/espn-football.ts).
+export const LEAGUES = ["PL", "PD", "SA", "BL1", "FL1", "CL", "EL", "ECL", "ACL"] as const;
 export type League = (typeof LEAGUES)[number];
+// Kubok turnirlari: jamoaning milliy chempionatini almashtirmaydi.
+export const CUPS: readonly League[] = ["CL", "EL", "ECL", "ACL"];
 
 // Botdan foydalanuvchilar: har biri o'z ligalari va xabar sozlamalarini tanlaydi.
 export const users = sqliteTable("users", {
@@ -21,7 +24,7 @@ export const users = sqliteTable("users", {
   leagues: text("leagues", { mode: "json" })
     .$type<League[]>()
     .notNull()
-    .default(sql`'["PL","PD","SA","BL1","FL1","CL"]'`),
+    .default(sql`'["PL","PD","SA","BL1","FL1","CL","EL","ECL","ACL"]'`),
   // Sevimli jamoalar (football-data.org team id).
   favorites: text("favorites", { mode: "json" }).$type<number[]>().notNull().default(sql`'[]'`),
   // Xabarlar: 1 soat oldin, boshlanganda, tugaganda.
@@ -46,6 +49,8 @@ export const users = sqliteTable("users", {
   chessUzb: integer("chess_uzb", { mode: "boolean" }).notNull().default(true),
   // MMA: UFC va Octagon turnirlari (1 soat oldin, natijalar) va UFC'da har bir jang natijasi.
   mmaUfc: integer("mma_ufc", { mode: "boolean" }).notNull().default(true),
+  mmaPfl: integer("mma_pfl", { mode: "boolean" }).notNull().default(true),
+  mmaBoxing: integer("mma_boxing", { mode: "boolean" }).notNull().default(true),
   mmaOctagon: integer("mma_octagon", { mode: "boolean" }).notNull().default(true),
   mmaFights: integer("mma_fights", { mode: "boolean" }).notNull().default(true),
   // Botni bloklagan — xabar yuborilmaydi (/start bosilsa qayta yoqiladi).
@@ -61,6 +66,8 @@ export const teams = sqliteTable("teams", {
   tla: text("tla"),
   crest: text("crest"),
   league: text("league").$type<League>(),
+  // Davlat (inglizcha nomi: "Portugal") — bayroq uchun.
+  country: text("country"),
 });
 
 // API statuslari: SCHEDULED, TIMED, IN_PLAY, PAUSED, FINISHED, SUSPENDED, POSTPONED, CANCELLED, AWARDED.
@@ -77,6 +84,9 @@ export const matches = sqliteTable(
     awayId: integer("away_id"),
     homeName: text("home_name").notNull(),
     awayName: text("away_name").notNull(),
+    // Jamoalar davlati (teams.country) — bayroq uchun.
+    homeCountry: text("home_country"),
+    awayCountry: text("away_country"),
     homeScore: integer("home_score"),
     awayScore: integer("away_score"),
     // Yuborilgan xabarlar: har biri bir marta ketadi (shartli yangilanadi).
@@ -140,6 +150,9 @@ export const csMatches = sqliteTable(
     team2Id: integer("team2_id"),
     team1Name: text("team1_name").notNull(),
     team2Name: text("team2_name").notNull(),
+    // Jamoalar davlati (PandaScore: "UA", "DK") — bayroq uchun.
+    team1Location: text("team1_location"),
+    team2Location: text("team2_location"),
     // Yutilgan xaritalar soni.
     score1: integer("score1"),
     score2: integer("score2"),
@@ -214,6 +227,8 @@ export type StandingRow = {
   goalsAgainst: number;
   points: number;
   form: string | null;
+  /** Guruh (AFC: "Sharq zonasi"); bitta jadvalda — null. */
+  group?: string | null;
 };
 
 export type User = typeof users.$inferSelect;

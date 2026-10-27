@@ -1,6 +1,6 @@
 import { escapeHtml } from "./bot";
 import type { LiGame, LiPlayer, LiRound, LiStanding, LiTour } from "./chess";
-import { formatDate, formatDay, formatTime } from "./format";
+import { fedFlag, formatDate, formatDay, formatTime } from "./format";
 
 // Ro'yxatda shuncha partiya ko'rsatiladi (ochiq turnirlarda yuzlab bo'ladi); o'zbeklar partiyalari doim.
 const MAX_BOARDS = 12;
@@ -13,10 +13,11 @@ export function roundLabel(name: string) {
   return n[2] ? `${n[1]}-tur, ${n[2]}-partiya` : `${n[1]}-tur`;
 }
 
-/** "Vokhidov, Shamsiddin" → "Vokhidov"; o'zbek shaxmatchisi — 🇺🇿 bilan. */
+/** "Vokhidov, Shamsiddin" → "🇺🇿 Vokhidov" (federatsiya bayrog'i bilan). */
 export function playerName(p: LiPlayer) {
   const surname = p.name.split(",")[0].trim() || p.name;
-  return `${p.fed === "UZB" ? "🇺🇿 " : ""}${escapeHtml(surname)}`;
+  const flag = fedFlag(p.fed);
+  return `${flag ? `${flag} ` : ""}${escapeHtml(surname)}`;
 }
 
 const RESULT: Record<string, string> = { "1-0": "1–0", "0-1": "0–1", "½-½": "½–½" };

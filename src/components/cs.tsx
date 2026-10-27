@@ -3,7 +3,16 @@
 import { Star } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { bestOfLabel, CS_TIER_INFO, csIsFinished, csIsLive, csStatusLabel, formatTime, type CsTier } from "@/lib/format";
+import {
+  bestOfLabel,
+  CS_TIER_INFO,
+  csIsFinished,
+  csIsLive,
+  csStatusLabel,
+  flagEmoji,
+  formatTime,
+  type CsTier,
+} from "@/lib/format";
 import type { CsMatch, CsTeamRef } from "@/lib/types";
 import { Crest } from "./Crest";
 
@@ -46,6 +55,17 @@ export function TierBadge({ tier }: { tier: CsTier | null }) {
   );
 }
 
+/** Jamoa davlati bayrog'i (PandaScore: "UA" → 🇺🇦). */
+export function TeamFlag({ location }: { location: string | null | undefined }) {
+  const flag = flagEmoji(location);
+  if (!flag) return null;
+  return (
+    <span className="mr-1" aria-label={location ?? undefined} title={location ?? undefined}>
+      {flag}
+    </span>
+  );
+}
+
 function TeamLine({
   team,
   score,
@@ -61,6 +81,7 @@ function TeamLine({
     <div className="flex items-center gap-2">
       <Crest src={team.logo} />
       <span className={`min-w-0 flex-1 truncate ${bold ? "font-semibold" : ""} ${team.id === null ? "text-hint" : ""}`}>
+        <TeamFlag location={team.location} />
         {team.name}
         {favorite && <Star className="ml-1 inline size-3.5 fill-amber-400 text-amber-400" aria-label="Sevimli" />}
       </span>

@@ -31,6 +31,7 @@ import {
   formatTime,
   isCsTier,
   LEAGUE_INFO,
+  MMA_PROMO_INFO,
   leagueLabel,
   shortDay,
   startOfDay,
@@ -410,15 +411,28 @@ async function chessTourView(id: string): Promise<View> {
 
 // ---- MMA ----------------------------------------------------------------------
 
-async function mmaListView(user: User): Promise<View> {
-  const { upcoming, recent } = await mmaSchedule();
-  const on = (p: string) => (p === "ufc" ? user.mmaUfc : user.mmaOctagon);
+/** MMA va boks turnirlari; `boxing` — faqat boks (/boks). */
+async function mmaListView(user: User, boxingOnly = false): Promise<View> {
+  const schedule = await mmaSchedule();
+  const pick = (list: typeof schedule.upcoming) =>
+    boxingOnly ? list.filter((e) => e.promo === "boxing") : list;
+  const [upcoming, recent] = [pick(schedule.upcoming), pick(schedule.recent)];
+  const settings = { ufc: user.mmaUfc, pfl: user.mmaPfl, octagon: user.mmaOctagon, boxing: user.mmaBoxing };
+  const on = (p: keyof typeof settings) => settings[p];
+  const off = (Object.keys(settings) as (keyof typeof settings)[]).filter(
+    (p) => !settings[p] && (!boxingOnly || p === "boxing"),
+  );
   // O'chirilgan liga ham ro'yxatda qoladi — faqat xabarlari kelmaydi.
-  const next = upcoming.slice(0, 6);
-  const last = recent.slice(0, 4);
+  const next = upcoming.slice(0, boxingOnly ? 8 : 6);
+  const last = recent.slice(0, boxingOnly ? 6 : 4);
   const label = (e: (typeof upcoming)[number]) =>
     `${e.status === "live" ? "🔴 " : ""}${e.name}${e.headline ? `: ${e.headline}` : ""}`;
-  const lines = ["🥊 <b>MMA — UFC va Octagon</b>", ""];
+  const lines = [
+    boxingOnly
+      ? "🥊 <b>Boks — titul janglari va 🇺🇿 bokschilar</b>"
+      : "🥊 <b>MMA va boks — UFC, PFL, Octagon, boks</b>",
+    "",
+  ];
   if (!next.length && !last.length) lines.push("Turnirlarni yuklab boʻlmadi, keyinroq urinib koʻring.");
   if (next.length) {
     lines.push("🗓 <b>Kelgusi turnirlar</b>");
@@ -429,8 +443,11 @@ async function mmaListView(user: User): Promise<View> {
     lines.push(...last.map((e) => `• ${formatDate(e.date)} — ${escapeHtml(label(e))}`));
   }
   lines.push("", "Jang kartasi va natijalar uchun turnirni bosing.");
-  if (!user.mmaUfc || !user.mmaOctagon) {
-    lines.push(`🔕 Xabarlar oʻchirilgan: ${[!user.mmaUfc && "UFC", !user.mmaOctagon && "Octagon"].filter(Boolean).join(", ")} (/settings)`);
+  if (upcoming.concat(recent).some((e) => e.promo === "boxing")) {
+    lines.push("Boks maʼlumotlari: Boxerbook (ODbL).");
+  }
+  if (off.length) {
+    lines.push(`🔕 Xabarlar oʻchirilgan: ${off.map((p) => MMA_PROMO_INFO[p].name).join(", ")} (/settings)`);
   }
   const button = (e: (typeof upcoming)[number]) => [
     { text: `${on(e.promo) ? "" : "🔕 "}${shorten(label(e), 48)}`, callback_data: `mme:${e.id}` },
@@ -438,7 +455,10 @@ async function mmaListView(user: User): Promise<View> {
   return {
     text: lines.join("\n"),
     keyboard: withApp(
-      [...[...next, ...last].filter((e) => isMmaEventId(e.id)).map(button), [{ text: "🔄 Yangilash", callback_data: "mml" }]],
+      [
+        ...[...next, ...last].filter((e) => isMmaEventId(e.id)).map(button),
+        [{ text: "🔄 Yangilash", callback_data: boxingOnly ? "mml:box" : "mml" }],
+      ],
       "/mma",
     ),
   };
@@ -501,9 +521,13 @@ function settingsView(user: User): View {
       ],
       [
         { text: `${mark(user.mmaUfc)} 🥊 UFC`, callback_data: "ns:mu" },
+        { text: `${mark(user.mmaPfl)} 🥊 PFL`, callback_data: "ns:mp" },
         { text: `${mark(user.mmaOctagon)} 🥊 Octagon`, callback_data: "ns:mo" },
       ],
-      [{ text: `${mark(user.mmaFights)} 🥊 UFC: har bir jang natijasi`, callback_data: "ns:mf" }],
+      [
+        { text: `${mark(user.mmaBoxing)} 🥊 Boks`, callback_data: "ns:mb" },
+        { text: `${mark(user.mmaFights)} 🥊 Har bir jang natijasi`, callback_data: "ns:mf" },
+      ],
       [
         { text: "⚽️ Chempionatlar", callback_data: "lgs" },
         { text: "⭐ Jamoalar", callback_data: "tml" },
@@ -569,7 +593,7 @@ async function onMessage(message: Message) {
         [
           `Salom${user.fullName ? `, ${escapeHtml(user.fullName)}` : ""}! ⚽️`,
           "",
-          "Men top-5 chempionat — 🏴󠁧󠁢󠁥󠁮󠁧󠁿 Angliya, 🇪🇸 Ispaniya, 🇮🇹 Italiya, 🇩🇪 Germaniya, 🇫🇷 Fransiya — va 🏆 Chempionlar ligasi, hamda 🎮 CS2 turnirlari o'yinlari va natijalarini kuzatib boraman.",
+          "Men top-5 chempionat — 🏴󠁧󠁢󠁥󠁮󠁧󠁿 Angliya, 🇪🇸 Ispaniya, 🇮🇹 Italiya, 🇩🇪 Germaniya, 🇫🇷 Fransiya — 🏆 Chempionlar ligasi, 🟠 Yevropa ligasi, 🟢 Konferensiyalar ligasi va 🌏 AFC Chempionlar ligasi, hamda 🎮 CS2 turnirlari o'yinlari va natijalarini kuzatib boraman.",
           "",
           "🔔 Har bir o'yin haqida xabar yuboraman:",
           "• boshlanishidan 1 soat oldin (keyin — tarkiblar)",
@@ -583,7 +607,8 @@ async function onMessage(message: Message) {
           "/table — turnir jadvali",
           "/cs — CS2: o'yinlar, jonli, natijalar, turnirlar",
           "/chess — shaxmat turnirlari: jadval va natijalar",
-          "/mma — UFC va Octagon: turnirlar, janglar, natijalar",
+          "/mma — UFC, PFL, Octagon va boks: turnirlar, janglar, natijalar",
+          "/boks — boks: titul janglari va 🇺🇿 bokschilar",
           "/news — soʻnggi yangiliklar",
           "/leagues — chempionatlarni tanlash",
           "/teams — sevimli jamoalar",
@@ -624,13 +649,16 @@ async function onMessage(message: Message) {
     case "/mma":
     case "/ufc":
       return send(user, mmaListView(user));
+    case "/boks":
+    case "/boxing":
+      return send(user, mmaListView(user, true));
     case "/news":
       return send(user, { text: newsListText(await latestNews(user)) });
   }
 
   await sendMessage(
     user.telegramId,
-    "Buyruqlar: /today, /tomorrow, /live, /results, /table, /cs, /chess, /mma, /news, /leagues, /teams, /settings",
+    "Buyruqlar: /today, /tomorrow, /live, /results, /table, /cs, /chess, /mma, /boks, /news, /leagues, /teams, /settings",
     withApp(),
   );
 }
@@ -689,7 +717,9 @@ async function onCallback(query: NonNullable<Update["callback_query"]>) {
           cr: "chessRounds",
           cu: "chessUzb",
           mu: "mmaUfc",
+          mp: "mmaPfl",
           mo: "mmaOctagon",
+          mb: "mmaBoxing",
           mf: "mmaFights",
         } as const
       )[arg as "soon"];
@@ -720,7 +750,7 @@ async function onCallback(query: NonNullable<Update["callback_query"]>) {
       if (!arg || !/^[\w-]{1,20}$/.test(arg)) break;
       return edit(chessTourView(arg));
     case "mml":
-      return edit(mmaListView(user));
+      return edit(mmaListView(user, arg === "box"));
     case "mme":
       if (!arg || !isMmaEventId(arg)) break;
       return edit(mmaEventView(arg));

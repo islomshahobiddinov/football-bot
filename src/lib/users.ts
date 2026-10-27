@@ -66,6 +66,8 @@ export type SettingsPatch = Partial<
     | "chessRounds"
     | "chessUzb"
     | "mmaUfc"
+    | "mmaPfl"
+    | "mmaBoxing"
     | "mmaOctagon"
     | "mmaFights"
   >

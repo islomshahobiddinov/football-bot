@@ -7,14 +7,17 @@ import {
   csIsFinished,
   csIsLive,
   csStatusLabel,
+  flagEmoji,
   formatLeft,
   formatTime,
 } from "./format";
 import type { CsStandingRow, CsTournament } from "./types";
 import type { MapInfo } from "./cs-maps";
 
-function teamName(name: string, id: number | null, favorites: readonly number[]) {
-  const text = escapeHtml(name);
+/** "🇺🇦 NAVI"; sevimli jamoa — ⭐ va qalin. */
+function teamName(name: string, id: number | null, favorites: readonly number[], location?: string | null) {
+  const flag = flagEmoji(location);
+  const text = `${flag ? `${flag} ` : ""}${escapeHtml(name)}`;
   return id !== null && favorites.includes(id) ? `⭐ <b>${text}</b>` : text;
 }
 
@@ -22,10 +25,14 @@ function teamName(name: string, id: number | null, favorites: readonly number[])
 export type CsLineMatch = Pick<
   CsMatch,
   "team1Id" | "team2Id" | "team1Name" | "team2Name" | "score1" | "score2" | "status" | "bestOf"
-> & { kickoff: Date | string };
+> &
+  Partial<Pick<CsMatch, "team1Location" | "team2Location">> & { kickoff: Date | string };
 
 function teams(m: CsLineMatch, favorites: readonly number[]) {
-  return [teamName(m.team1Name, m.team1Id, favorites), teamName(m.team2Name, m.team2Id, favorites)] as const;
+  return [
+    teamName(m.team1Name, m.team1Id, favorites, m.team1Location),
+    teamName(m.team2Name, m.team2Id, favorites, m.team2Location),
+  ] as const;
 }
 
 const score = (m: CsLineMatch) => `<b>${m.score1 ?? 0}:${m.score2 ?? 0}</b>`;

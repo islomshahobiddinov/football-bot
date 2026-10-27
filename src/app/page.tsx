@@ -8,6 +8,7 @@ import { DayStrip } from "@/components/DayStrip";
 import { Card, Chips, Empty, ErrorText, PageHeader, SectionTitle, Spinner } from "@/components/ui";
 import { useApi } from "@/lib/api-client";
 import {
+  countryFlag,
   formatTime,
   isFinished,
   isLive,
@@ -24,6 +25,11 @@ function TeamLine({ team, score, bold, favorite }: { team: MatchTeam; score: str
     <div className="flex items-center gap-2">
       <Crest src={team.crest} />
       <span className={`min-w-0 flex-1 truncate ${bold ? "font-semibold" : ""}`}>
+        {countryFlag(team.country) && (
+          <span className="mr-1" aria-label={team.country ?? undefined}>
+            {countryFlag(team.country)}
+          </span>
+        )}
         {team.name}
         {favorite && <Star className="ml-1 inline size-3.5 fill-amber-400 text-amber-400" aria-label="Sevimli" />}
       </span>

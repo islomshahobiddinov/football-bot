@@ -2,6 +2,7 @@ import type { AfEvent, Lineup, LineupPlayer, MatchDetails, PlayerRating } from "
 import { escapeHtml } from "./bot";
 import { LEAGUES, type League, type Match, type StandingRow, type User } from "./db";
 import {
+  countryFlag,
   formatLeft,
   formatTime,
   isFinished,
@@ -11,8 +12,10 @@ import {
   statusLabel,
 } from "./format";
 
-function teamName(name: string, id: number | null, favorites: readonly number[]) {
-  const text = escapeHtml(name);
+/** "🇵🇹 Benfica"; sevimli jamoa — ⭐ va qalin. */
+function teamName(name: string, id: number | null, favorites: readonly number[], country?: string | null) {
+  const flag = countryFlag(country);
+  const text = `${flag ? `${flag} ` : ""}${escapeHtml(name)}`;
   return id !== null && favorites.includes(id) ? `⭐ <b>${text}</b>` : text;
 }
 
@@ -22,8 +25,8 @@ function score(m: Match) {
 
 /** Ro'yxatdagi bitta o'yin qatori. */
 export function matchLine(m: Match, favorites: readonly number[] = []): string {
-  const home = teamName(m.homeName, m.homeId, favorites);
-  const away = teamName(m.awayName, m.awayId, favorites);
+  const home = teamName(m.homeName, m.homeId, favorites, m.homeCountry);
+  const away = teamName(m.awayName, m.awayId, favorites, m.awayCountry);
   if (isLive(m.status)) {
     const note = m.status === "IN_PLAY" ? "" : ` · ${statusLabel(m.status)}`;
     return `🔴 ${home} ${score(m)} ${away}${note}`;
@@ -68,8 +71,8 @@ export function notificationText(kind: NotifyKind, list: Match[], user: User): s
     if (lines.length > 2) lines.push("");
     lines.push(`<b>${leagueLabel(league)}</b>`);
     for (const m of games) {
-      const home = teamName(m.homeName, m.homeId, user.favorites);
-      const away = teamName(m.awayName, m.awayId, user.favorites);
+      const home = teamName(m.homeName, m.homeId, user.favorites, m.homeCountry);
+      const away = teamName(m.awayName, m.awayId, user.favorites, m.awayCountry);
       if (kind === "end") lines.push(`${home} ${score(m)} ${away}`);
       else if (kind === "start") lines.push(`⚽️ ${home} – ${away}`);
       else lines.push(`🕒 ${formatTime(m.kickoff)}  ${home} – ${away}`);
@@ -139,8 +142,8 @@ function statsBlock(d: MatchDetails, teams: TeamLabels): string | null {
 
 /** "O'yin tugadi" xabari bitta o'yin uchun: hisob, gollar, qizil kartochkalar, statistika. */
 export function matchEndText(m: Match, d: MatchDetails | null, user: User, teams: TeamLabels): string {
-  const home = teamName(m.homeName, m.homeId, user.favorites);
-  const away = teamName(m.awayName, m.awayId, user.favorites);
+  const home = teamName(m.homeName, m.homeId, user.favorites, m.homeCountry);
+  const away = teamName(m.awayName, m.awayId, user.favorites, m.awayCountry);
   const round = m.matchday ? `, ${m.matchday}-tur` : "";
   const lines = [`🏁 <b>O'yin tugadi</b> · ${leagueLabel(m.league)}${round}`, "", `${home} ${score(m)} ${away}`];
   if (!d) return lines.join("\n");
@@ -181,8 +184,8 @@ function ratingLine(p: PlayerRating, best: boolean) {
 /** O'yin tugagach o'yinchilar baholari (API-Football reytingi); baholar bo'lmasa — null. */
 export function ratingsText(m: Match, d: MatchDetails | null, user: User): string | null {
   if (!d || (!d.ratings.home.length && !d.ratings.away.length)) return null;
-  const home = teamName(m.homeName, m.homeId, user.favorites);
-  const away = teamName(m.awayName, m.awayId, user.favorites);
+  const home = teamName(m.homeName, m.homeId, user.favorites, m.homeCountry);
+  const away = teamName(m.awayName, m.awayId, user.favorites, m.awayCountry);
   const lines = [`📊 <b>O'yinchilar baholari</b>`, `${home} ${score(m)} ${away}`];
   const top = d.best?.rating;
   for (const [name, list] of [[m.homeName, d.ratings.home], [m.awayName, d.ratings.away]] as const) {
@@ -213,8 +216,8 @@ function lineupRows(l: Lineup): string[] {
 
 /** O'yin oldidan tarkiblar xabari. */
 export function lineupText(m: Match, lineups: { home: Lineup; away: Lineup }, user: User): string {
-  const home = teamName(m.homeName, m.homeId, user.favorites);
-  const away = teamName(m.awayName, m.awayId, user.favorites);
+  const home = teamName(m.homeName, m.homeId, user.favorites, m.homeCountry);
+  const away = teamName(m.awayName, m.awayId, user.favorites, m.awayCountry);
   const lines = [
     `📋 <b>Tarkiblar</b> · ${leagueLabel(m.league)}`,
     `${home} – ${away} · 🕒 ${formatTime(m.kickoff)}`,
@@ -227,9 +230,9 @@ export function lineupText(m: Match, lineups: { home: Lineup; away: Lineup }, us
   return lines.join("\n");
 }
 
-/** Jadval monoshirift blokda: o'rin, jamoa, o'yinlar, to'p farqi, ochko. */
+/** Jadval monoshirift blokda: o'rin, jamoa, o'yinlar, to'p farqi, ochko; guruhlar bo'lsa — har biri alohida. */
 export function standingsText(league: League, table: StandingRow[], favorites: readonly number[]): string {
-  const rows = table.map((r) => {
+  const line = (r: StandingRow) => {
     const name = r.shortName.length > 13 ? `${r.shortName.slice(0, 12)}.` : r.shortName;
     const gd = r.goalsFor - r.goalsAgainst;
     return [
@@ -239,12 +242,17 @@ export function standingsText(league: League, table: StandingRow[], favorites: r
       (gd > 0 ? `+${gd}` : String(gd)).padStart(4),
       String(r.points).padStart(3),
     ].join(" ");
-  });
+  };
   const head = ` #  ${"Jamoa".padEnd(13)}  O    ±   O'`;
+  const groups = [...new Set(table.map((r) => r.group ?? null))];
+  const blocks = groups.map((g) => {
+    const pre = `<pre>${escapeHtml([head, ...table.filter((r) => (r.group ?? null) === g).map(line)].join("\n"))}</pre>`;
+    return g ? `<b>${escapeHtml(g)}</b>\n${pre}` : pre;
+  });
   return [
     `<b>${leagueLabel(league)}</b> · turnir jadvali`,
     "",
-    `<pre>${escapeHtml([head, ...rows].join("\n"))}</pre>`,
+    blocks.join("\n\n"),
     favorites.length ? "* — sevimli jamoa" : "",
   ]
     .filter(Boolean)
