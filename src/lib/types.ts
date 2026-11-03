@@ -82,6 +82,56 @@ export type StandingRow = {
 
 export type Team = { id: number; name: string; shortName: string; crest: string | null; league: LeagueCode | null };
 
+/** GK — darvozabon, DF — himoyachi, MF — yarim himoyachi, FW — hujumchi. */
+export type PlayerPosition = "GK" | "DF" | "MF" | "FW";
+
+export type SquadPlayer = {
+  name: string;
+  position: PlayerPosition | null;
+  number: number | null;
+  age: number | null;
+  /** Fuqaroligi (inglizcha nomi) — bayroq uchun. */
+  nationality: string | null;
+};
+
+/** Jamoa o'yini uning nuqtai nazaridan: raqib, urilgan va o'tkazib yuborilgan gollar. */
+export type TeamGame = {
+  id: string;
+  kickoff: string;
+  /** "Premyer-liga", "O'rtoqlik o'yini". */
+  competition: string | null;
+  home: boolean;
+  opponent: { id: number | null; name: string; crest: string | null };
+  goalsFor: number | null;
+  goalsAgainst: number | null;
+  /** G'alaba / durang / mag'lubiyat (penaltilar bilan); hali o'ynalmagan — null. */
+  result: "W" | "D" | "L" | null;
+};
+
+export type TeamProfile = {
+  team: {
+    id: number;
+    name: string;
+    shortName: string;
+    crest: string | null;
+    country: string | null;
+    founded: number | null;
+    venue: string | null;
+    colors: string | null;
+    website: string | null;
+    coach: { name: string; nationality: string | null } | null;
+    /** Joriy turnirlar nomlari. */
+    competitions: string[];
+  };
+  /** Jadvaldagi o'rni (milliy chempionat yoki ESPN turniri). */
+  standing: { league: LeagueCode; position: number; points: number; played: number; group: string | null } | null;
+  squad: SquadPlayer[];
+  /** So'nggi tugagan o'yinlar, yangisi birinchi. */
+  recent: TeamGame[];
+  upcoming: TeamGame[];
+  fetchedAt: string;
+};
+
 // ---- CS2 ----------------------------------------------------------------------
 
 export type CsTeamRef = {

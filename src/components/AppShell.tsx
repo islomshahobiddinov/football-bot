@@ -13,7 +13,7 @@ import { Button, ErrorText, Spinner } from "./ui";
 // Pastki menyu — faqat bo'limlar. Jadval — Futbol ichida (O'yinlar | Jadval),
 // sozlamalar — sarlavhadagi ⚙️ tugmasi (Telegram'ning "Orqaga" tugmasi bilan qaytiladi).
 const TABS = [
-  { href: "/", label: "Futbol", icon: Goal, match: ["/table"] },
+  { href: "/", label: "Futbol", icon: Goal, match: ["/table", "/teams"] },
   { href: "/cs2", label: "CS2", icon: Crosshair },
   { href: "/chess", label: "Shaxmat", icon: ChessKnight },
   { href: "/mma", label: "Janglar", icon: HandFist },

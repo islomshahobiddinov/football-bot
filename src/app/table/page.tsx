@@ -1,6 +1,7 @@
 "use client";
 
 import { Star } from "lucide-react";
+import Link from "next/link";
 import { Fragment, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
@@ -75,10 +76,10 @@ export default function TablePage() {
                     <tr className={fav ? "bg-amber-50" : undefined}>
                       <td className="py-2 text-center text-hint tabular-nums">{r.position}</td>
                       <td className="py-2">
-                        <div className="flex min-w-0 items-center gap-2">
+                        <Link href={`/teams/${r.teamId}`} className="flex min-w-0 items-center gap-2 active:opacity-60">
                           <Crest src={r.crest} size={18} />
                           <span className={`truncate ${fav ? "font-semibold" : ""}`}>{r.shortName}</span>
-                        </div>
+                        </Link>
                       </td>
                       <td className="py-2 text-center tabular-nums">{r.played}</td>
                       <td className="py-2 text-center text-hint tabular-nums">{gd > 0 ? `+${gd}` : gd}</td>
@@ -107,7 +108,9 @@ export default function TablePage() {
       ) : (
         !error && <Empty>Jadval hali yuklanmagan.</Empty>
       )}
-      <p className="px-1 text-xs text-hint">⭐ — sevimli jamoa: o&apos;yinlari ro&apos;yxatda ajratib ko&apos;rsatiladi.</p>
+      <p className="px-1 text-xs text-hint">
+        ⭐ — sevimli jamoa: o&apos;yinlari ro&apos;yxatda ajratib ko&apos;rsatiladi. Jamoa profili — nomini bosing.
+      </p>
     </div>
   );
 }

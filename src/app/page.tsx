@@ -1,6 +1,7 @@
 "use client";
 
 import { Star } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
@@ -21,8 +22,8 @@ import {
 import type { Match, MatchTeam } from "@/lib/types";
 
 function TeamLine({ team, score, bold, favorite }: { team: MatchTeam; score: string | null; bold: boolean; favorite: boolean }) {
-  return (
-    <div className="flex items-center gap-2">
+  const name = (
+    <>
       <Crest src={team.crest} />
       <span className={`min-w-0 flex-1 truncate ${bold ? "font-semibold" : ""}`}>
         {countryFlag(team.country) && (
@@ -33,6 +34,18 @@ function TeamLine({ team, score, bold, favorite }: { team: MatchTeam; score: str
         {team.name}
         {favorite && <Star className="ml-1 inline size-3.5 fill-amber-400 text-amber-400" aria-label="Sevimli" />}
       </span>
+    </>
+  );
+  return (
+    <div className="flex items-center gap-2">
+      {/* Jamoa nomi — profiliga havola. */}
+      {team.id ? (
+        <Link href={`/teams/${team.id}`} className="flex min-w-0 flex-1 items-center gap-2 active:opacity-60">
+          {name}
+        </Link>
+      ) : (
+        name
+      )}
       {score !== null && <span className={`tabular-nums ${bold ? "font-semibold" : ""}`}>{score}</span>}
     </div>
   );

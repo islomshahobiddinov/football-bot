@@ -178,7 +178,8 @@ export const csMatches = sqliteTable(
   (t) => [index("cs_matches_kickoff").on(t.kickoff)],
 );
 
-// Tashqi API javoblari keshi (PandaScore — "tournaments", "team:…"; Lichess — "chess:…") va
+// Tashqi API javoblari keshi (PandaScore — "tournaments", "team:…"; Lichess — "chess:…";
+// futbol jamoasi profili — "football-team:…") va
 // kutilayotgan xabar tahrirlari ("edit:…").
 export const csCache = sqliteTable("cs_cache", {
   key: text("key").primaryKey(),

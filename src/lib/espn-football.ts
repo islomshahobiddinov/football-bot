@@ -130,6 +130,59 @@ export async function fetchEspnStandings(league: EspnLeague) {
   );
 }
 
+export type EspnRoster = {
+  team?: EspnTeam;
+  athletes?: {
+    displayName: string;
+    jersey?: string;
+    age?: number;
+    /** Fuqaroligi: "England". */
+    citizenship?: string;
+    position?: { name?: string };
+  }[];
+  coach?: { firstName?: string; lastName?: string }[];
+};
+
+/**
+ * Jamoa tarkibi va murabbiyi. ESPN tarkibni faqat jamoa qatnashayotgan turnir manzilida beradi:
+ * avval `league`, so'ng qolgan ESPN turnirlari sinab ko'riladi.
+ */
+export async function fetchEspnRoster(league: string | null, espnId: string) {
+  const first = league && isEspnLeague(league) ? [league] : [];
+  let error: unknown = null;
+  for (const l of new Set([...first, ...ESPN_LEAGUES])) {
+    try {
+      return await get<EspnRoster>(`/site/v2/sports/soccer/${SLUGS[l]}/teams/${espnId}/roster`);
+    } catch (err) {
+      error = err;
+    }
+  }
+  throw error;
+}
+
+export type EspnScheduleEvent = {
+  id: string;
+  date: string;
+  /** "2026-27 Italian Serie A", "2026 Club Friendly". */
+  season?: { displayName?: string };
+  competitions: {
+    status: { type: { completed: boolean } };
+    competitors: {
+      homeAway: "home" | "away";
+      winner?: boolean;
+      // Jadval javobida hisob obyekt ko'rinishida keladi.
+      score?: string | { value?: number; displayValue?: string };
+      team: EspnTeam;
+    }[];
+  }[];
+};
+
+/** Jamoaning joriy mavsumdagi o'tgan o'yinlari — barcha turnirlarda (chempionat, kuboklar, o'rtoqlik). */
+export async function fetchEspnTeamSchedule(espnId: string) {
+  const data = await get<{ events?: EspnScheduleEvent[] }>(`/site/v2/sports/soccer/all/teams/${espnId}/schedule`);
+  return data.events ?? [];
+}
+
 /** ESPN statusi → football-data.org statusi (xabarlar va ko'rinishlar shu nomlar bilan ishlaydi). */
 export function espnStatus(e: EspnSoccerEvent): string {
   const { name, state } = e.status.type;

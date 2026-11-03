@@ -18,10 +18,32 @@ export type ApiMatch = {
   utcDate: string;
   status: string;
   matchday: number | null;
-  competition: { code: string };
+  competition: { code: string; name?: string };
   homeTeam: ApiTeam;
   awayTeam: ApiTeam;
-  score: { fullTime: { home: number | null; away: number | null } };
+  score: {
+    winner?: "HOME_TEAM" | "AWAY_TEAM" | "DRAW" | null;
+    fullTime: { home: number | null; away: number | null };
+  };
+};
+
+export type ApiTeamDetails = ApiTeam & {
+  area?: { name?: string | null } | null;
+  founded: number | null;
+  venue: string | null;
+  clubColors: string | null;
+  website: string | null;
+  runningCompetitions?: { code: string; name: string }[];
+  coach?: { name: string | null; nationality: string | null } | null;
+  /** Pozitsiya: "Goalkeeper", "Defence", "Midfield", "Offence" (yoki aniqroq: "Centre-Back"). */
+  squad?: {
+    id: number;
+    name: string;
+    position: string | null;
+    dateOfBirth: string | null;
+    nationality: string | null;
+    shirtNumber?: number | null;
+  }[];
 };
 
 export type ApiStanding = {
@@ -92,6 +114,18 @@ export async function fetchCompetitionTeams(league: League) {
     `/competitions/${league}/teams`,
   );
   return data.teams;
+}
+
+/** Jamoa: ma'lumotlar, murabbiy va tarkib. */
+export async function fetchTeam(id: number) {
+  return get<ApiTeamDetails>(`/teams/${id}`);
+}
+
+/** Jamoaning oraliqdagi tugagan o'yinlari (barcha turnirlar, bepul tarif qamraganlari). */
+export async function fetchTeamMatches(id: number, from: Date, to: Date) {
+  const query = new URLSearchParams({ status: "FINISHED", dateFrom: utcDay(from), dateTo: utcDay(to) });
+  const data = await get<{ matches: ApiMatch[] }>(`/teams/${id}/matches?${query}`);
+  return data.matches;
 }
 
 export async function fetchStandings(league: League) {
