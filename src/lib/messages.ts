@@ -1,4 +1,13 @@
-import type { AfEvent, Lineup, LineupPlayer, MatchDetails, PlayerRating } from "./api-football";
+import {
+  eventMinute,
+  goalTimeline,
+  STAT_ROWS,
+  type AfEvent,
+  type Lineup,
+  type LineupPlayer,
+  type MatchDetails,
+  type PlayerRating,
+} from "./api-football";
 import { escapeHtml } from "./bot";
 import { LEAGUES, type League, type Match, type StandingRow, type User } from "./db";
 import {
@@ -83,46 +92,14 @@ export function notificationText(kind: NotifyKind, list: Match[], user: User): s
 
 export type TeamLabels = { home: string; away: string };
 
-const STAT_ROWS: [type: string, label: string][] = [
-  ["Ball Possession", "Egalik"],
-  ["expected_goals", "xG"],
-  ["Total Shots", "Zarbalar"],
-  ["Shots on Goal", "Darvozaga"],
-  ["Corner Kicks", "Burchak"],
-  ["Fouls", "Qoidabuzarlik"],
-  ["Offsides", "Ofsayd"],
-  ["Yellow Cards", "Sariq"],
-  ["Red Cards", "Qizil"],
-  ["Goalkeeper Saves", "Seyvlar"],
-  ["Passes %", "Pas aniqligi"],
-];
+const minute = eventMinute;
 
-const minute = (e: AfEvent) => `${e.time.elapsed}${e.time.extra ? `+${e.time.extra}` : ""}'`;
-
-/**
- * Gollar hisob o'zgarishi bilan. API avtogolni qaysi jamoaga yozishi aniq emas, shuning uchun
- * ikkala talqin yakuniy hisob bilan tekshiriladi; hech biri mos kelmasa hisob ko'rsatilmaydi.
- */
+/** Gollar hisob o'zgarishi bilan (hisob aniq bo'lmasa ko'rsatilmaydi). */
 function goalLines(d: MatchDetails): [AfEvent, string][] {
-  const goals = d.events.filter(
-    (e) => e.type === "Goal" && e.detail !== "Missed Penalty" && e.comments !== "Penalty Shootout",
-  );
-  const run = (flipOwn: boolean) => {
-    let home = 0;
-    let away = 0;
-    const scores = goals.map((e) => {
-      const forHome = (e.team.id === d.homeId) !== (flipOwn && e.detail === "Own Goal");
-      if (forHome) home++;
-      else away++;
-      return `${home}:${away}`;
-    });
-    return home === d.goals.home && away === d.goals.away ? scores : null;
-  };
-  const scores = run(false) ?? run(true);
-  return goals.map((e, i) => {
+  return goalTimeline(d).map(({ event: e, score: s }) => {
     const note = e.detail === "Own Goal" ? " (avtogol)" : e.detail === "Penalty" ? " (pen.)" : "";
     const assist = e.assist.name && !note ? ` · ${escapeHtml(e.assist.name)}` : "";
-    const score = scores ? ` <b>${scores[i]}</b>` : "";
+    const score = s ? ` <b>${s}</b>` : "";
     return [e, `⚽️ ${minute(e)}${score} ${escapeHtml(e.player.name ?? "?")}${note}${assist}`];
   });
 }

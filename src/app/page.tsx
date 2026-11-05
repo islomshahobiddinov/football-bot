@@ -1,6 +1,6 @@
 "use client";
 
-import { Star } from "lucide-react";
+import { ChevronRight, Star } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useMe } from "@/components/AppShell";
@@ -40,7 +40,10 @@ function TeamLine({ team, score, bold, favorite }: { team: MatchTeam; score: str
     <div className="flex items-center gap-2">
       {/* Jamoa nomi — profiliga havola. */}
       {team.id ? (
-        <Link href={`/teams/${team.id}`} className="flex min-w-0 flex-1 items-center gap-2 active:opacity-60">
+        <Link
+          href={`/teams/${team.id}`}
+          className="relative z-10 flex min-w-0 flex-1 items-center gap-2 active:opacity-60"
+        >
           {name}
         </Link>
       ) : (
@@ -60,7 +63,9 @@ function MatchRow({ match, favorites }: { match: Match; favorites: number[] }) {
   const label = statusLabel(match.status);
   const fav = (t: MatchTeam) => t.id !== null && favorites.includes(t.id);
   return (
-    <li className="flex items-center gap-3 py-2.5">
+    <li className="relative flex items-center gap-3 py-2.5">
+      {/* Butun qator — o'yin sahifasiga (jamoa nomlari esa jamoa profiliga). */}
+      <Link href={`/matches/${match.id}`} className="absolute inset-0" aria-label="O'yin tafsilotlari" />
       <div className="w-14 shrink-0 text-center text-sm">
         {live ? (
           <span className="inline-flex items-center gap-1 font-medium text-danger">
@@ -89,6 +94,7 @@ function MatchRow({ match, favorites }: { match: Match; favorites: number[] }) {
           favorite={fav(match.away)}
         />
       </div>
+      <ChevronRight className="size-4 shrink-0 text-hint" aria-hidden />
     </li>
   );
 }

@@ -11,6 +11,7 @@ import {
   type NotifyKind,
   type TeamLabels,
 } from "./messages";
+import { saveMatchDetails } from "./match-details";
 import { ownerTelegramId } from "./users";
 
 const MINUTE = 60_000;
@@ -197,10 +198,12 @@ function endDetails() {
   return (m: Match) => {
     let entry = cache.get(m.id);
     if (!entry) {
-      entry = teamInfo(m).then(async ({ names, labels }) => ({
-        data: await fetchMatchDetails(m, names),
-        labels,
-      }));
+      entry = teamInfo(m).then(async ({ names, labels }) => {
+        const data = await fetchMatchDetails(m, names);
+        // Mini app'dagi o'yin sahifasi shu ma'lumotni qayta so'ramasdan ko'rsatadi.
+        if (data) await saveMatchDetails(m.id, data);
+        return { data, labels };
+      });
       cache.set(m.id, entry);
     }
     return entry;

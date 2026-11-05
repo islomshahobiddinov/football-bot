@@ -72,6 +72,54 @@ export type MatchDetails = {
   ratings: { home: PlayerRating[]; away: PlayerRating[] };
 };
 
+/** Statistika turlari (API-Football nomi → o'zbekcha), ko'rsatish tartibida. */
+export const STAT_ROWS: [type: string, label: string][] = [
+  ["Ball Possession", "Egalik"],
+  ["expected_goals", "xG"],
+  ["Total Shots", "Zarbalar"],
+  ["Shots on Goal", "Darvozaga"],
+  ["Corner Kicks", "Burchak"],
+  ["Fouls", "Qoidabuzarlik"],
+  ["Offsides", "Ofsayd"],
+  ["Yellow Cards", "Sariq"],
+  ["Red Cards", "Qizil"],
+  ["Goalkeeper Saves", "Seyvlar"],
+  ["Passes %", "Pas aniqligi"],
+];
+
+export const eventMinute = (e: AfEvent) => `${e.time.elapsed}${e.time.extra ? `+${e.time.extra}` : ""}'`;
+
+/**
+ * Gollar (penaltilar seriyasisiz) hisob o'zgarishi bilan. API avtogolni qaysi jamoaga yozishi aniq
+ * emas, shuning uchun ikkala talqin yakuniy hisob bilan tekshiriladi; hech biri mos kelmasa hisob — null.
+ */
+export function goalTimeline(d: MatchDetails): { event: AfEvent; forHome: boolean; score: string | null }[] {
+  const goals = d.events.filter(
+    (e) => e.type === "Goal" && e.detail !== "Missed Penalty" && e.comments !== "Penalty Shootout",
+  );
+  const run = (flipOwn: boolean) => {
+    let home = 0;
+    let away = 0;
+    const list = goals.map((event) => {
+      const forHome = (event.team.id === d.homeId) !== (flipOwn && event.detail === "Own Goal");
+      if (forHome) home++;
+      else away++;
+      return { event, forHome, score: `${home}:${away}` as string | null };
+    });
+    return home === d.goals.home && away === d.goals.away ? list : null;
+  };
+  return (
+    run(false) ??
+    run(true) ??
+    goals.map((event) => ({
+      event,
+      // Avtogol — raqib jamoa foydasiga (taxminan).
+      forHome: (event.team.id === d.homeId) !== (event.detail === "Own Goal"),
+      score: null,
+    }))
+  );
+}
+
 const LIST_TTL_MS = 30 * 60_000;
 
 // Kunlik limitni tejash uchun (bitta jarayon ichida): football-data id → API-Football id

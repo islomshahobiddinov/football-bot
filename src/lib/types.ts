@@ -61,6 +61,48 @@ export type Match = {
   awayScore: number | null;
 };
 
+export type MatchEventKind = "goal" | "own-goal" | "penalty" | "missed-penalty" | "yellow" | "red";
+
+/** O'yin voqeasi (gol, kartochka); score — goldan keyingi hisob (aniq bo'lsa). */
+export type MatchEvent = {
+  minute: string;
+  home: boolean;
+  kind: MatchEventKind;
+  player: string;
+  assist: string | null;
+  score: string | null;
+};
+
+/** homeShare — uy jamoasi ulushi (0–1), chiziq uchun. */
+export type MatchStatRow = { label: string; home: string; away: string; homeShare: number };
+
+export type MatchPlayerRating = {
+  name: string;
+  rating: number;
+  minutes: number | null;
+  substitute: boolean;
+  goals: number;
+  assists: number;
+};
+
+type ScorePair = { home: number | null; away: number | null };
+
+/** Tugagan o'yin tafsilotlari (API-Football). */
+export type MatchDetailsView = {
+  halfTime: ScorePair | null;
+  penalties: ScorePair | null;
+  events: MatchEvent[];
+  stats: MatchStatRow[];
+  ratings: { home: MatchPlayerRating[]; away: MatchPlayerRating[] };
+  best: { name: string; team: string; rating: number } | null;
+};
+
+export type MatchView = Match & {
+  details: MatchDetailsView | null;
+  /** API-Football kaliti sozlanganmi (statistika shundan). */
+  detailsEnabled: boolean;
+};
+
 export type StandingRow = {
   position: number;
   teamId: number;
