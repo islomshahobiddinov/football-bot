@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   telegram_id TEXT NOT NULL UNIQUE,
   username TEXT,
   full_name TEXT,
-  leagues TEXT NOT NULL DEFAULT '["PL","PD","SA","BL1","FL1","CL","EL","ECL","ACL"]',
+  leagues TEXT NOT NULL DEFAULT '["PL","PD","SA","BL1","FL1","CL","EL","ECL","ACL","UNL"]',
   favorites TEXT NOT NULL DEFAULT '[]',
   notify_soon INTEGER NOT NULL DEFAULT 1,
   notify_start INTEGER NOT NULL DEFAULT 1,
@@ -277,9 +277,9 @@ async function migrate() {
       "ALTER TABLE cs_matches ADD COLUMN team2_location TEXT",
     ]);
   }
-  // Keyinroq qo'shilgan turnirlar (Chempionlar ligasi; Yevropa, Konferensiyalar va AFC ligalari)
+  // Keyinroq qo'shilgan turnirlar (Chempionlar ligasi; Yevropa, Konferensiyalar, AFC va Millatlar ligalari)
   // avvalgi foydalanuvchilarga bir marta yoqiladi.
-  for (const code of ["CL", "EL", "ECL", "ACL"]) {
+  for (const code of ["CL", "EL", "ECL", "ACL", "UNL"]) {
     const added = await client.execute({ sql: "SELECT 1 FROM kv WHERE key = ?", args: [`migration:${code}`] });
     if (added.rows.length) continue;
     await client.batch([

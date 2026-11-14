@@ -21,6 +21,7 @@ import {
   fetchEspnStandings,
   homeCountries,
   isEspnLeague,
+  isNationalLeague,
   neutralHomeCountry,
   type EspnLeague,
   type EspnSoccerEvent,
@@ -100,7 +101,9 @@ function normName(s: string) {
  * ESPN jamoasi → bazadagi football-data.org jamoasi (nomi mos kelsa — sevimlilar, gerb va davlat umumiy),
  * aks holda ESPN id'si (+ ESPN_ID_OFFSET).
  */
-async function espnTeamResolver() {
+async function espnTeamResolver(league: EspnLeague) {
+  // Terma jamoalar klublar bilan moslashtirilmaydi.
+  if (isNationalLeague(league)) return (t: EspnTeam) => ({ id: Number(t.id) + ESPN_ID_OFFSET, known: false });
   const rows = await db
     .select({ id: teams.id, name: teams.name, shortName: teams.shortName })
     .from(teams)
@@ -120,6 +123,8 @@ async function espnTeamResolver() {
     return { id: Number(t.id) + ESPN_ID_OFFSET, known: false };
   };
 }
+
+const nationalCountry = (t: EspnTeam) => t.location || t.displayName;
 
 function espnTeamValues(t: EspnTeam, id: number, league: League, country: string | null): TeamRow {
   return {
@@ -144,7 +149,7 @@ async function teamCountries(ids: number[]) {
 
 /** `list` — saqlanadigan o'yinlar, `learn` — jamoalar davlatini aniqlash uchun (oyning barcha o'yinlari). */
 async function saveEspnMatches(league: EspnLeague, list: EspnSoccerEvent[], learn: EspnSoccerEvent[]) {
-  const resolve = await espnTeamResolver();
+  const resolve = await espnTeamResolver(league);
   const parsed = list.flatMap((e) => {
     const c = e.competitions[0];
     const home = c?.competitors.find((x) => x.homeAway === "home");
@@ -158,9 +163,11 @@ async function saveEspnMatches(league: EspnLeague, list: EspnSoccerEvent[], lear
   const kickoffs = new Map(known.map((m) => [m.id, m.kickoff.getTime()]));
   const countries = await teamCountries(parsed.flatMap((p) => [p.homeRef.id, p.awayRef.id]));
   const venues = homeCountries(learn);
-  // Ma'lum istisno, bazadagi davlat, so'ng uy o'yinlari stadioni davlati.
+  // Terma jamoa — o'z davlati; klub — ma'lum istisno, bazadagi davlat, so'ng uy o'yinlari stadioni davlati.
   const countryOf = (t: EspnTeam, id: number) =>
-    neutralHomeCountry(t) ?? countries.get(id) ?? venues.get(t.id) ?? null;
+    isNationalLeague(league)
+      ? nationalCountry(t)
+      : (neutralHomeCountry(t) ?? countries.get(id) ?? venues.get(t.id) ?? null);
 
   const teamRows = new Map<number, TeamRow>();
   const writes = parsed.map(({ e, home, away, homeRef, awayRef }) => {
@@ -447,14 +454,14 @@ async function fdStandings(league: League): Promise<StandingsData | null> {
 async function espnStandings(league: EspnLeague): Promise<StandingsData | null> {
   const rows = await fetchEspnStandings(league);
   if (!rows.length) return null;
-  const resolve = await espnTeamResolver();
+  const resolve = await espnTeamResolver(league);
   const teamRows: TeamRow[] = [];
   const table = rows
     .sort((a, b) => (a.group ?? "").localeCompare(b.group ?? "") || a.rank - b.rank)
     .map((r): StandingRow => {
       const ref = resolve(r.team);
       // Davlat noma'lum (null) — o'yinlardan kelgani o'chirilmaydi.
-      if (!ref.known) teamRows.push(espnTeamValues(r.team, ref.id, league, null));
+      if (!ref.known) teamRows.push(espnTeamValues(r.team, ref.id, league, isNationalLeague(league) ? nationalCountry(r.team) : null));
       return {
         position: r.rank,
         teamId: ref.id,

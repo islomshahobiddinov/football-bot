@@ -7,11 +7,14 @@ const SLUGS = {
   EL: "uefa.europa",
   ECL: "uefa.europa.conf",
   ACL: "afc.champions",
+  UNL: "uefa.nations",
 } as const satisfies Partial<Record<League, string>>;
 
 export type EspnLeague = keyof typeof SLUGS;
 export const ESPN_LEAGUES = Object.keys(SLUGS) as EspnLeague[];
 export const isEspnLeague = (league: string): league is EspnLeague => league in SLUGS;
+/** Terma jamoalar turnirlari: jamoa — davlatning o'zi (klublar bilan nomi bo'yicha moslashtirilmaydi). */
+export const isNationalLeague = (league: string) => league === "UNL";
 
 /** ESPN o'yin va jamoa id'lari football-data.org id'lari bilan to'qnashmasligi uchun qo'shiladi. */
 export const ESPN_ID_OFFSET = 1_000_000_000;
@@ -21,6 +24,8 @@ export type EspnTeam = {
   displayName: string;
   shortDisplayName?: string;
   abbreviation?: string;
+  /** Terma jamoalarda — davlat nomi ("Italy"). */
+  location?: string;
   logo?: string;
   logos?: { href: string }[];
 };
@@ -107,7 +112,10 @@ const GROUP_NAMES: Record<string, string> = {
   "West Region": "Gʻarb zonasi",
 };
 
-/** Turnir jadvali; bir nechta guruh bo'lsa (AFC: Sharq / G'arb) — har biri o'z nomi bilan. */
+/** "Group A1" → "A1 guruhi" (Millatlar ligasi). */
+const groupName = (name: string) => GROUP_NAMES[name] ?? name.replace(/^Group (S+)$/, "$1 guruhi");
+
+/** Turnir jadvali; bir nechta guruh bo'lsa (AFC: Sharq / G'arb, Millatlar ligasi: A1…D2) — har biri o'z nomi bilan. */
 export async function fetchEspnStandings(league: EspnLeague) {
   const data = await get<StandingsResponse>(`/v2/sports/soccer/${SLUGS[league]}/standings`);
   const groups = data.children ?? [];
@@ -115,7 +123,7 @@ export async function fetchEspnStandings(league: EspnLeague) {
     (g.standings?.entries ?? []).map((e) => {
       const stat = (name: string) => e.stats.find((s) => s.name === name)?.value ?? 0;
       return {
-        group: groups.length > 1 ? (GROUP_NAMES[g.name] ?? g.name) : null,
+        group: groups.length > 1 ? groupName(g.name) : null,
         team: e.team,
         rank: stat("rank"),
         played: stat("gamesPlayed"),

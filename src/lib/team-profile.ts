@@ -120,6 +120,7 @@ const ESPN_COMPETITIONS: Record<string, string> = {
   "UEFA Europa Conference League": LEAGUE_INFO.ECL.name,
   "AFC Champions League Elite": LEAGUE_INFO.ACL.name,
   "AFC Champions League": LEAGUE_INFO.ACL.name,
+  "UEFA Nations League": LEAGUE_INFO.UNL.name,
   "Club Friendly": "O'rtoqlik o'yini",
 };
 

@@ -599,7 +599,7 @@ async function onMessage(message: Message) {
         [
           `Salom${user.fullName ? `, ${escapeHtml(user.fullName)}` : ""}! ⚽️`,
           "",
-          "Men top-5 chempionat — 🏴󠁧󠁢󠁥󠁮󠁧󠁿 Angliya, 🇪🇸 Ispaniya, 🇮🇹 Italiya, 🇩🇪 Germaniya, 🇫🇷 Fransiya — 🏆 Chempionlar ligasi, 🟠 Yevropa ligasi, 🟢 Konferensiyalar ligasi va 🌏 AFC Chempionlar ligasi, hamda 🎮 CS2 turnirlari o'yinlari va natijalarini kuzatib boraman.",
+          "Men top-5 chempionat — 🏴󠁧󠁢󠁥󠁮󠁧󠁿 Angliya, 🇪🇸 Ispaniya, 🇮🇹 Italiya, 🇩🇪 Germaniya, 🇫🇷 Fransiya — 🏆 Chempionlar ligasi, 🟠 Yevropa ligasi, 🟢 Konferensiyalar ligasi, 🌏 AFC Chempionlar ligasi va 🇪🇺 Millatlar ligasi, hamda 🎮 CS2 turnirlari o'yinlari va natijalarini kuzatib boraman.",
           "",
           "🔔 Har bir o'yin haqida xabar yuboraman:",
           "• boshlanishidan 1 soat oldin (keyin — tarkiblar)",

@@ -8,11 +8,11 @@ const createdAt = () =>
     .default(sql`(unixepoch() * 1000)`);
 
 // Top-5 chempionat va Chempionlar ligasi (football-data.org kodlari); Yevropa ligasi,
-// Konferensiyalar ligasi va AFC Chempionlar ligasi — ESPN'dan (lib/espn-football.ts).
-export const LEAGUES = ["PL", "PD", "SA", "BL1", "FL1", "CL", "EL", "ECL", "ACL"] as const;
+// Konferensiyalar ligasi, AFC Chempionlar ligasi va Millatlar ligasi — ESPN'dan (lib/espn-football.ts).
+export const LEAGUES = ["PL", "PD", "SA", "BL1", "FL1", "CL", "EL", "ECL", "ACL", "UNL"] as const;
 export type League = (typeof LEAGUES)[number];
 // Kubok turnirlari: jamoaning milliy chempionatini almashtirmaydi.
-export const CUPS: readonly League[] = ["CL", "EL", "ECL", "ACL"];
+export const CUPS: readonly League[] = ["CL", "EL", "ECL", "ACL", "UNL"];
 
 // Botdan foydalanuvchilar: har biri o'z ligalari va xabar sozlamalarini tanlaydi.
 export const users = sqliteTable("users", {
@@ -24,7 +24,7 @@ export const users = sqliteTable("users", {
   leagues: text("leagues", { mode: "json" })
     .$type<League[]>()
     .notNull()
-    .default(sql`'["PL","PD","SA","BL1","FL1","CL","EL","ECL","ACL"]'`),
+    .default(sql`'["PL","PD","SA","BL1","FL1","CL","EL","ECL","ACL","UNL"]'`),
   // Sevimli jamoalar (football-data.org team id).
   favorites: text("favorites", { mode: "json" }).$type<number[]>().notNull().default(sql`'[]'`),
   // Xabarlar: 1 soat oldin, boshlanganda, tugaganda.

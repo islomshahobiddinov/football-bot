@@ -4,7 +4,7 @@
 export const TZ_OFFSET_MS = 5 * 60 * 60 * 1000;
 export const DAY_MS = 86_400_000;
 
-export type LeagueCode = "PL" | "PD" | "SA" | "BL1" | "FL1" | "CL" | "EL" | "ECL" | "ACL";
+export type LeagueCode = "PL" | "PD" | "SA" | "BL1" | "FL1" | "CL" | "EL" | "ECL" | "ACL" | "UNL";
 
 export const LEAGUE_INFO: Record<LeagueCode, { name: string; short: string; flag: string }> = {
   PL: { name: "Premyer-liga", short: "APL", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿" },
@@ -16,6 +16,7 @@ export const LEAGUE_INFO: Record<LeagueCode, { name: string; short: string; flag
   EL: { name: "Yevropa ligasi", short: "Yevropa l.", flag: "🟠" },
   ECL: { name: "Konferensiyalar ligasi", short: "Konferensiya l.", flag: "🟢" },
   ACL: { name: "AFC Chempionlar ligasi", short: "AFC ChL", flag: "🌏" },
+  UNL: { name: "Millatlar ligasi", short: "Millatlar l.", flag: "🇪🇺" },
 };
 
 export const LEAGUE_CODES = Object.keys(LEAGUE_INFO) as LeagueCode[];
@@ -31,6 +32,7 @@ export const LEAGUE_COUNTRY: Record<LeagueCode, string | null> = {
   EL: null,
   ECL: null,
   ACL: null,
+  UNL: null,
 };
 
 export function leagueLabel(code: string): string {
@@ -327,6 +329,7 @@ const FLAGS: Record<string, string> = {
   "russian federation": "🇷🇺",
   "korea republic": "🇰🇷",
   holland: "🇳🇱",
+  "republic of ireland": "🇮🇪",
   "great britain": "🇬🇧",
   uk: "🇬🇧",
 };
