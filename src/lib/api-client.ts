@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { waitForWebApp } from "./telegram";
 
 export class ApiError extends Error {
@@ -76,4 +76,32 @@ export function useApi<T>(path: string | null) {
   const loading = key !== null && doneKey !== key;
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { data, setData, error, loading, reload };
+}
+
+/** Avtomatik yangilanish oralig'i: bazadagi ma'lumot cron bilan (~10 daqiqada) yangilanadi. */
+const AUTO_RELOAD_MS = 5 * 60_000;
+
+/**
+ * `enabled` bo'lsa, `reload` har 5 daqiqada chaqiriladi — faqat ilova ekranda ko'rinib turganda
+ * (fonda yoki telefon qulflanganda serverga so'rov ketmaydi). Ilova qayta ochilganda
+ * oxirgi yangilanishdan 5 daqiqa o'tgan bo'lsa, darhol yangilanadi.
+ */
+export function useAutoReload(enabled: boolean, reload: () => void) {
+  const last = useRef(0);
+  useEffect(() => {
+    if (!enabled) return;
+    last.current = Date.now();
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - last.current < AUTO_RELOAD_MS - 1000) return;
+      last.current = Date.now();
+      reload();
+    };
+    const timer = setInterval(tick, AUTO_RELOAD_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [enabled, reload]);
 }

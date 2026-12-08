@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChessGameRow, Fed, roundLabel, shortName } from "@/components/chess";
 import { Card, Empty, ErrorText, PageHeader, Segmented, Spinner } from "@/components/ui";
-import { useApi } from "@/lib/api-client";
+import { useApi, useAutoReload } from "@/lib/api-client";
 import { formatDate, formatDay, formatTime } from "@/lib/format";
 import type { ChessGame, ChessRound, ChessStanding, ChessTourDetails } from "@/lib/types";
 
@@ -90,12 +90,8 @@ function RoundGames({ round }: { round: ChessRound }) {
   const { data, error, loading, reload } = useApi<{ round: ChessRound; games: ChessGame[] }>(
     `/api/chess/rounds/${round.id}`,
   );
-  // Jonli tur natijalari har daqiqada yangilanadi.
-  useEffect(() => {
-    if (!round.ongoing) return;
-    const id = setInterval(reload, 60_000);
-    return () => clearInterval(id);
-  }, [round.ongoing, reload]);
+  // Jonli tur natijalari har 5 daqiqada yangilanadi (faqat ekran ko'rinib turganda).
+  useAutoReload(!!round.ongoing, reload);
 
   if (loading && !data) return <Spinner />;
   if (error) return <ErrorText>{error}</ErrorText>;
@@ -135,12 +131,8 @@ export default function ChessTourPage() {
   const [roundId, setRoundId] = useState<string | null>(null);
   const anyLive = !!data?.rounds.some((r) => r.ongoing);
 
-  // Jonli tur bo'lsa — jadval va turlar holati (tur tugadimi) har daqiqada yangilanadi.
-  useEffect(() => {
-    if (!anyLive) return;
-    const timer = setInterval(reload, 60_000);
-    return () => clearInterval(timer);
-  }, [anyLive, reload]);
+  // Jonli tur bo'lsa — jadval va turlar holati (tur tugadimi) har 5 daqiqada yangilanadi (faqat ekran ko'rinib turganda).
+  useAutoReload(anyLive, reload);
 
   if (loading && !data) return <Spinner />;
   if (!data) return <ErrorText>{error}</ErrorText>;

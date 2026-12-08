@@ -2,12 +2,12 @@
 
 import { ChevronRight, Star } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
 import { DayStrip } from "@/components/DayStrip";
 import { Card, Chips, Empty, ErrorText, FootballTabs, PageHeader, SectionTitle, Spinner } from "@/components/ui";
-import { useApi } from "@/lib/api-client";
+import { useApi, useAutoReload } from "@/lib/api-client";
 import {
   countryFlag,
   formatTime,
@@ -112,12 +112,8 @@ export default function MatchesPage() {
 
   const list = data?.matches ?? [];
   const anyLive = list.some((m) => isLive(m.status));
-  // Jonli o'yin bo'lsa yoki bugungi kun ochiq bo'lsa — natijalar har daqiqada yangilanadi.
-  useEffect(() => {
-    if (!anyLive && day !== 0) return;
-    const id = setInterval(reload, 60_000);
-    return () => clearInterval(id);
-  }, [anyLive, day, reload]);
+  // Jonli o'yin bo'lsa yoki bugungi kun ochiq bo'lsa — natijalar har 5 daqiqada yangilanadi (faqat ekran ko'rinib turganda).
+  useAutoReload(anyLive || day === 0, reload);
 
   const shown = list.filter((m) => league === "all" || m.league === league);
   const groups = LEAGUE_CODES.map((code) => ({ code, matches: shown.filter((m) => m.league === code) })).filter(

@@ -3,12 +3,11 @@
 import { ChevronRight, Tv } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
 import { TeamFlag, TierBadge } from "@/components/cs";
 import { Card, ErrorText, SectionTitle, Spinner } from "@/components/ui";
-import { useApi } from "@/lib/api-client";
+import { useApi, useAutoReload } from "@/lib/api-client";
 import { bestOfLabel, csIsFinished, csIsLive, csStatusLabel, formatDay, formatTime } from "@/lib/format";
 import type { CsMatch, CsTeamRef } from "@/lib/types";
 
@@ -40,12 +39,8 @@ export default function CsMatchPage() {
   const m = data?.match;
   const live = m ? csIsLive(m.status) : false;
 
-  // Jonli o'yin hisobi har daqiqada yangilanadi.
-  useEffect(() => {
-    if (!live) return;
-    const timer = setInterval(reload, 60_000);
-    return () => clearInterval(timer);
-  }, [live, reload]);
+  // Jonli o'yin hisobi har 5 daqiqada yangilanadi (faqat ekran ko'rinib turganda).
+  useAutoReload(live, reload);
 
   if (loading && !data) return <Spinner />;
   if (!m) return <ErrorText>{error}</ErrorText>;

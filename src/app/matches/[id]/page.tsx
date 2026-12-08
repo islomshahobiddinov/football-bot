@@ -3,11 +3,11 @@
 import { Star } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
 import { Card, Empty, ErrorText, Segmented, SectionTitle, Spinner } from "@/components/ui";
-import { useApi } from "@/lib/api-client";
+import { useApi, useAutoReload } from "@/lib/api-client";
 import { countryFlag, formatDay, formatTime, isFinished, isLive, leagueLabel, statusLabel } from "@/lib/format";
 import type { MatchEvent, MatchPlayerRating, MatchTeam, MatchView } from "@/lib/types";
 
@@ -164,12 +164,8 @@ export default function FootballMatchPage() {
   const m = data?.match;
   const live = m ? isLive(m.status) : false;
 
-  // Jonli o'yin hisobi har daqiqada yangilanadi.
-  useEffect(() => {
-    if (!live) return;
-    const timer = setInterval(reload, 60_000);
-    return () => clearInterval(timer);
-  }, [live, reload]);
+  // Jonli o'yin hisobi har 5 daqiqada yangilanadi (faqat ekran ko'rinib turganda).
+  useAutoReload(live, reload);
 
   if (loading && !data) return <Spinner />;
   if (!m) return <ErrorText>{error}</ErrorText>;

@@ -3,12 +3,12 @@
 import { Star } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { Crest } from "@/components/Crest";
 import { CsMatchRow, TeamFlag, TierBadge } from "@/components/cs";
 import { Card, Empty, ErrorText, PageHeader, Segmented, SectionTitle, Spinner } from "@/components/ui";
-import { useApi } from "@/lib/api-client";
+import { useApi, useAutoReload } from "@/lib/api-client";
 import { formatDate, formatDay, formatTime } from "@/lib/format";
 import type { CsMatch, CsStandingRow, CsTournamentDetails } from "@/lib/types";
 
@@ -91,12 +91,8 @@ export default function CsTournamentPage() {
   const favorites = me.settings.csFavorites;
   const anyLive = !!data?.matches.some((m) => m.status === "running");
 
-  // Jonli o'yin bo'lsa — hisob va jadval har daqiqada yangilanadi.
-  useEffect(() => {
-    if (!anyLive) return;
-    const timer = setInterval(reload, 60_000);
-    return () => clearInterval(timer);
-  }, [anyLive, reload]);
+  // Jonli o'yin bo'lsa — hisob va jadval har 5 daqiqada yangilanadi (faqat ekran ko'rinib turganda).
+  useAutoReload(anyLive, reload);
 
   if (loading && !data) return <Spinner />;
   if (!data) return <ErrorText>{error}</ErrorText>;

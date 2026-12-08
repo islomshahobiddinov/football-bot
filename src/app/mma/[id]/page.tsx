@@ -2,10 +2,9 @@
 
 import { ExternalLink } from "lucide-react";
 import { useParams } from "next/navigation";
-import { useEffect } from "react";
 import { FightRow, PromoBadge } from "@/components/mma";
 import { Card, Empty, ErrorText, PageHeader, SectionTitle, Spinner } from "@/components/ui";
-import { useApi } from "@/lib/api-client";
+import { useApi, useAutoReload } from "@/lib/api-client";
 import { formatDay, formatTime, isUzbek } from "@/lib/format";
 import type { MmaEvent, MmaFight, MmaPromo } from "@/lib/types";
 
@@ -43,12 +42,8 @@ export default function MmaEventPage() {
   const { data, error, loading, reload } = useApi<MmaEvent>(`/api/mma/events/${id}`);
   const live = data?.status === "live";
 
-  // Jonli turnirda natijalar har daqiqada yangilanadi.
-  useEffect(() => {
-    if (!live) return;
-    const timer = setInterval(reload, 60_000);
-    return () => clearInterval(timer);
-  }, [live, reload]);
+  // Jonli turnirda natijalar har 5 daqiqada yangilanadi (faqat ekran ko'rinib turganda).
+  useAutoReload(live, reload);
 
   if (loading && !data) return <Spinner />;
   if (!data) return <ErrorText>{error}</ErrorText>;

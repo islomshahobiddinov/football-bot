@@ -2,12 +2,12 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMe } from "@/components/AppShell";
 import { CsMatchRow, CsTabs, TierBadge } from "@/components/cs";
 import { DayStrip } from "@/components/DayStrip";
 import { Card, Chips, Empty, ErrorText, PageHeader, Spinner } from "@/components/ui";
-import { useApi } from "@/lib/api-client";
+import { useApi, useAutoReload } from "@/lib/api-client";
 import { CS_TIER_INFO, CS_TIERS, csIsLive, type CsTier } from "@/lib/format";
 import type { CsMatch } from "@/lib/types";
 
@@ -21,12 +21,8 @@ export default function CsMatchesPage() {
 
   const list = data?.matches ?? [];
   const anyLive = list.some((m) => csIsLive(m.status));
-  // Jonli o'yin bo'lsa yoki bugungi kun ochiq bo'lsa — natijalar har daqiqada yangilanadi.
-  useEffect(() => {
-    if (!anyLive && day !== 0) return;
-    const id = setInterval(reload, 60_000);
-    return () => clearInterval(id);
-  }, [anyLive, day, reload]);
+  // Jonli o'yin bo'lsa yoki bugungi kun ochiq bo'lsa — natijalar har 5 daqiqada yangilanadi (faqat ekran ko'rinib turganda).
+  useAutoReload(anyLive || day === 0, reload);
 
   const tiers: readonly CsTier[] =
     filter === "all" ? CS_TIERS : filter === "mine" ? me.settings.csTiers : [filter];
