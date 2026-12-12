@@ -40,13 +40,9 @@ export const users = sqliteTable("users", {
   csNotifyMaps: integer("cs_notify_maps", { mode: "boolean" }).notNull().default(true),
   // CS2: xarita boshlanganda (2-xaritadan; 1-xarita — "O'yin boshlandi" xabarida).
   csNotifyMapStart: integer("cs_notify_map_start", { mode: "boolean" }).notNull().default(true),
-  // Yangiliklar: futbol (sports.uz), CS2 (dust2.us, tarjima), shaxmat (sports.uz, chess.com).
+  // Yangiliklar: futbol (sports.uz), CS2 (dust2.us, tarjima).
   newsFootball: integer("news_football", { mode: "boolean" }).notNull().default(true),
   newsCs: integer("news_cs", { mode: "boolean" }).notNull().default(true),
-  newsChess: integer("news_chess", { mode: "boolean" }).notNull().default(true),
-  // Shaxmat (Lichess): tur natijalari va o'zbek shaxmatchilari partiyalari.
-  chessRounds: integer("chess_rounds", { mode: "boolean" }).notNull().default(true),
-  chessUzb: integer("chess_uzb", { mode: "boolean" }).notNull().default(true),
   // MMA: UFC va Octagon turnirlari (1 soat oldin, natijalar) va UFC'da har bir jang natijasi.
   mmaUfc: integer("mma_ufc", { mode: "boolean" }).notNull().default(true),
   mmaPfl: integer("mma_pfl", { mode: "boolean" }).notNull().default(true),
@@ -178,19 +174,13 @@ export const csMatches = sqliteTable(
   (t) => [index("cs_matches_kickoff").on(t.kickoff)],
 );
 
-// Tashqi API javoblari keshi (PandaScore — "tournaments", "team:…"; Lichess — "chess:…";
+// Tashqi API javoblari keshi (PandaScore — "tournaments", "team:…";
 // futbol jamoasi profili — "football-team:…") va
 // kutilayotgan xabar tahrirlari ("edit:…").
 export const csCache = sqliteTable("cs_cache", {
   key: text("key").primaryKey(),
   data: text("data", { mode: "json" }).notNull(),
   fetchedAt: integer("fetched_at", { mode: "timestamp_ms" }).notNull(),
-});
-
-// Bir marta bajariladigan voqealar (shaxmat: "round:…", "game:…", "live:…" — kuzatilgan jonli partiya).
-export const chessEvents = sqliteTable("chess_events", {
-  key: text("key").primaryKey(),
-  createdAt: createdAt(),
 });
 
 // Bir marta bajariladigan MMA voqealari ("soon:…", "fight:…", "end:…").
@@ -206,7 +196,7 @@ export const news = sqliteTable(
   {
     // RSS guid (bo'lmasa — havola).
     id: text("id").primaryKey(),
-    kind: text("kind").$type<"football" | "cs" | "chess">().notNull(),
+    kind: text("kind").$type<"football" | "cs">().notNull(),
     // O'zbekcha (lotin) sarlavha va qisqa mazmun.
     title: text("title").notNull(),
     summary: text("summary"),

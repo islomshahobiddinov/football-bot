@@ -1,4 +1,3 @@
-import { runChess } from "./chess";
 import { refreshCs } from "./cs";
 import { runCsNotifications } from "./cs-notifications";
 import { refreshMatches } from "./matches";
@@ -9,11 +8,11 @@ import { runNotifications } from "./notifications";
 import { runYoutube } from "./youtube";
 
 /** `DISABLE` env'da o'chirib qo'yish mumkin bo'lgan bo'limlar. Futbol o'chirilmaydi. */
-export const OPTIONAL_PARTS = ["cs", "news", "movies", "youtube", "chess", "mma"] as const;
+export const OPTIONAL_PARTS = ["cs", "news", "movies", "youtube", "mma"] as const;
 type Part = (typeof OPTIONAL_PARTS)[number];
 
 /**
- * O'chirilgan bo'limlar: DISABLE=movies,chess — vergul bilan, katta-kichik harf farqsiz.
+ * O'chirilgan bo'limlar: DISABLE=movies,youtube — vergul bilan, katta-kichik harf farqsiz.
  * Ular tick'da umuman ishlamaydi (tashqi so'rov ham, xabar ham yo'q) — serverless'da CPU tejaladi.
  */
 function disabledParts(): Set<Part> {
@@ -28,7 +27,7 @@ function disabledParts(): Set<Part> {
   return new Set(list.filter((name): name is Part => known.has(name)));
 }
 
-/** Bitta qadam: futbol va CS2 o'yinlarini yangilash, so'ng xabarlar, yangiliklar, kinolar, YouTube, shaxmat va MMA. */
+/** Bitta qadam: futbol va CS2 o'yinlarini yangilash, so'ng xabarlar, yangiliklar, kinolar, YouTube va MMA. */
 export async function runTick(): Promise<number> {
   const off = disabledParts();
   try {
@@ -50,13 +49,11 @@ export async function runTick(): Promise<number> {
   } catch (err) {
     console.error("Futbol xabarlari xatosi:", err);
   }
-  // Yangiliklar shaxmatdan oldin: shaxmatning birinchi tekshiruvi (o'nlab Lichess so'rovi) ularni kechiktirmasin.
   const steps: [Part, string, () => Promise<number>][] = [
     ["cs", "CS2 xabarlari", runCsNotifications],
     ["news", "Yangiliklar", runNews],
     ["movies", "Kinolar", runMovies],
     ["youtube", "YouTube", runYoutube],
-    ["chess", "Shaxmat", runChess],
     ["mma", "MMA", runMma],
   ];
   for (const [part, label, run] of steps) {

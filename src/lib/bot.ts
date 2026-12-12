@@ -176,7 +176,6 @@ export const BOT_COMMANDS = [
   { command: "results", description: "So'nggi natijalar" },
   { command: "table", description: "Turnir jadvali" },
   { command: "cs", description: "CS2: o'yinlar, natijalar, turnirlar" },
-  { command: "chess", description: "Shaxmat: turnirlar, jadval, natijalar" },
   { command: "mma", description: "MMA: UFC, PFL va Octagon turnirlari, natijalar" },
   { command: "boks", description: "Boks: titul janglari va oʻzbek bokschilari" },
   { command: "news", description: "Soʻnggi yangiliklar" },

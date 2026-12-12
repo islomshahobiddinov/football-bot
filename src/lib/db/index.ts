@@ -20,9 +20,6 @@ CREATE TABLE IF NOT EXISTS users (
   cs_notify_map_start INTEGER NOT NULL DEFAULT 1,
   news_football INTEGER NOT NULL DEFAULT 1,
   news_cs INTEGER NOT NULL DEFAULT 1,
-  news_chess INTEGER NOT NULL DEFAULT 1,
-  chess_rounds INTEGER NOT NULL DEFAULT 1,
-  chess_uzb INTEGER NOT NULL DEFAULT 1,
   mma_ufc INTEGER NOT NULL DEFAULT 1,
   mma_pfl INTEGER NOT NULL DEFAULT 1,
   mma_boxing INTEGER NOT NULL DEFAULT 1,
@@ -161,10 +158,6 @@ CREATE TABLE IF NOT EXISTS youtube_videos (
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
 CREATE INDEX IF NOT EXISTS youtube_videos_channel ON youtube_videos(channel_id);
-CREATE TABLE IF NOT EXISTS chess_events (
-  key TEXT PRIMARY KEY,
-  created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
-);
 CREATE TABLE IF NOT EXISTS mma_events (
   key TEXT PRIMARY KEY,
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
@@ -224,15 +217,6 @@ async function migrate() {
     await client.batch([
       "ALTER TABLE users ADD COLUMN news_football INTEGER NOT NULL DEFAULT 1",
       "ALTER TABLE users ADD COLUMN news_cs INTEGER NOT NULL DEFAULT 1",
-    ]);
-  }
-  if (!userColumns.rows.some((c) => c.name === "news_chess")) {
-    await client.execute("ALTER TABLE users ADD COLUMN news_chess INTEGER NOT NULL DEFAULT 1");
-  }
-  if (!userColumns.rows.some((c) => c.name === "chess_rounds")) {
-    await client.batch([
-      "ALTER TABLE users ADD COLUMN chess_rounds INTEGER NOT NULL DEFAULT 1",
-      "ALTER TABLE users ADD COLUMN chess_uzb INTEGER NOT NULL DEFAULT 1",
     ]);
   }
   if (!userColumns.rows.some((c) => c.name === "cs_notify_map_start")) {

@@ -16,8 +16,6 @@ type Kind = News["kind"];
 const FEEDS: { kind: Kind; url: string; source: string; lang: "uz" | "en"; category?: string }[] = [
   { kind: "football", url: "https://sports.uz/rss", source: "sports.uz", lang: "uz", category: "Футбол" },
   { kind: "cs", url: "https://www.dust2.us/rss", source: "dust2.us", lang: "en" },
-  { kind: "chess", url: "https://sports.uz/rss", source: "sports.uz", lang: "uz", category: "Шахмат" },
-  { kind: "chess", url: "https://www.chess.com/rss/news", source: "chess.com", lang: "en" },
 ];
 
 type RssItem = { id: string; title: string; summary: string; link: string; publishedAt: Date; categories: string[] };
@@ -78,11 +76,6 @@ const KEEP = [
   "The MongolZ", "Falcons", "Heroic", "Astralis", "Complexity", "Aurora", "Imperial", "Legacy", "Wildcard",
   "Passion UA", "BetBoom", "Lynn Vision", "Rare Atom", "Monte", "GamerLegion", "Cloud9", "FlyQuest", "Virtus.pro",
   "paiN", "FURIA", "MIBR", "Fnatic", "fnatic", "ENCE", "SAW", "BIG", "NRG", "M80", "OG", "G2", "FaZe", "MOUZ", "NAVI",
-  // Shaxmatchilar ("Giri", "So", "Ding" kabi ismlar tarjima qilinib ketmasligi uchun).
-  "Abdusattorov", "Sindarov", "Yakubboev", "Vokhidov", "Vakhidov", "Nodirbek", "Javokhir", "Carlsen", "Gukesh",
-  "Praggnanandhaa", "Erigaisi", "Arjun", "Caruana", "Nakamura", "Firouzja", "Giri", "Anish Giri", "Wesley So",
-  "Ding Liren", "Nepomniachtchi", "Aronian", "Keymer", "Niemann", "Rapport", "Duda", "Mamedyarov", "Vachier-Lagrave",
-  "Hou Yifan", "Ju Wenjun", "Lei Tingjie", "Goryachkina", "Humpy", "Wei Yi", "Esipenko", "Tata Steel", "Grand Chess Tour",
 ];
 
 async function keepNames() {
@@ -164,7 +157,7 @@ async function syncFeed(
   }
 }
 
-const HEADS: Record<Kind, string> = { football: "⚽️ ", cs: "🎮 CS2 · ", chess: "♟ Shaxmat · " };
+const HEADS: Record<Kind, string> = { football: "⚽️ ", cs: "🎮 CS2 · " };
 
 function newsText(n: News) {
   const host = new URL(n.link).hostname.replace(/^www\./, "");
@@ -175,12 +168,13 @@ function newsText(n: News) {
 }
 
 const wantsNews = (user: User, n: News) =>
-  n.kind === "football" ? user.newsFootball : n.kind === "cs" ? user.newsCs : user.newsChess;
+  // Bazada qolgan eski shaxmat yangiliklari yuborilmaydi.
+  n.kind === "football" ? user.newsFootball : n.kind === "cs" ? user.newsCs : false;
 
 /** /news buyrug'i uchun: foydalanuvchi yoqqan bo'limlarning oxirgi yangiliklari (yangilari birinchi). */
 export async function latestNews(user: User, limit = 10) {
   await ensureSchema();
-  const kinds = (["football", "cs", "chess"] as const).filter((k) =>
+  const kinds = (["football", "cs"] as const).filter((k) =>
     wantsNews(user, { kind: k } as News),
   );
   if (!kinds.length) return [];

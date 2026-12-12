@@ -373,34 +373,3 @@ export function flagEmoji(code: string | null | undefined): string {
   const iso = c === "UK" ? "GB" : c;
   return String.fromCodePoint(...[...iso].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65));
 }
-
-const GB_PARTS: Record<string, string> = {
-  ENG: "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
-  SCO: "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
-  WLS: "🏴󠁧󠁢󠁷󠁬󠁳󠁿",
-};
-
-// FIDE federatsiya kodlari ISO kodlaridan farq qiladi (GER, NED, SUI, IRI…).
-const FIDE_ISO: Record<string, string> = {
-  AFG: "AF", ALB: "AL", ALG: "DZ", AND: "AD", ANG: "AO", ARG: "AR", ARM: "AM", AUS: "AU", AUT: "AT",
-  AZE: "AZ", BAN: "BD", BAR: "BB", BEL: "BE", BIH: "BA", BLR: "BY", BOL: "BO", BOT: "BW", BRA: "BR",
-  BRN: "BH", BUL: "BG", CAM: "KH", CAN: "CA", CHI: "CL", CHN: "CN", COL: "CO", CRC: "CR", CRO: "HR",
-  CUB: "CU", CYP: "CY", CZE: "CZ", DEN: "DK", DOM: "DO", ECU: "EC", EGY: "EG", ESP: "ES", EST: "EE",
-  ETH: "ET", FAI: "FO", FIN: "FI", FRA: "FR", GEO: "GE", GER: "DE", GHA: "GH", GRE: "GR", GUA: "GT",
-  HKG: "HK", HUN: "HU", INA: "ID", IND: "IN", IRI: "IR", IRL: "IE", IRQ: "IQ", ISL: "IS", ISR: "IL",
-  ITA: "IT", JAM: "JM", JOR: "JO", JPN: "JP", KAZ: "KZ", KEN: "KE", KGZ: "KG", KOR: "KR", KOS: "XK",
-  KSA: "SA", KUW: "KW", LAO: "LA", LAT: "LV", LBA: "LY", LBN: "LB", LIE: "LI", LTU: "LT", LUX: "LU",
-  MAR: "MA", MAS: "MY", MDA: "MD", MEX: "MX", MGL: "MN", MKD: "MK", MLT: "MT", MNC: "MC", MNE: "ME",
-  MYA: "MM", NED: "NL", NEP: "NP", NGR: "NG", NOR: "NO", NZL: "NZ", OMA: "OM", PAK: "PK", PAN: "PA",
-  PAR: "PY", PER: "PE", PHI: "PH", PLE: "PS", POL: "PL", POR: "PT", PUR: "PR", QAT: "QA", ROU: "RO",
-  RSA: "ZA", RUS: "RU", SGP: "SG", SLO: "SI", SMR: "SM", SRB: "RS", SRI: "LK", SUD: "SD", SUI: "CH",
-  SVK: "SK", SWE: "SE", SYR: "SY", TJK: "TJ", TKM: "TM", TPE: "TW", TTO: "TT", TUN: "TN", TUR: "TR",
-  UAE: "AE", UGA: "UG", UKR: "UA", URU: "UY", USA: "US", UZB: "UZ", VEN: "VE", VIE: "VN", YEM: "YE",
-  ZAM: "ZM", ZIM: "ZW",
-};
-
-/** FIDE federatsiyasi ("GER") → 🇩🇪; noma'lum (masalan "FID") — bo'sh. */
-export function fedFlag(fed: string | null | undefined): string {
-  if (!fed) return "";
-  return GB_PARTS[fed] ?? flagEmoji(FIDE_ISO[fed]);
-}

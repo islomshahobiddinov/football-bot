@@ -1,6 +1,6 @@
 "use client";
 
-import { ChessKnight, Clapperboard, Crosshair, Goal, HandFist } from "lucide-react";
+import { Clapperboard, Crosshair, Goal, HandFist } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, useApi } from "@/lib/api-client";
@@ -15,7 +15,6 @@ import { Button, ErrorText, Spinner } from "./ui";
 const TABS = [
   { href: "/", label: "Futbol", icon: Goal, match: ["/table", "/teams"] },
   { href: "/cs2", label: "CS2", icon: Crosshair },
-  { href: "/chess", label: "Shaxmat", icon: ChessKnight },
   { href: "/mma", label: "Janglar", icon: HandFist },
   { href: "/kino", label: "Kino", icon: Clapperboard },
 ];
